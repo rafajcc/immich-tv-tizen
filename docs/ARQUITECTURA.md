@@ -1,0 +1,122 @@
+# Arquitectura
+
+La app es una Tizen Web Application estática: no hay bundler, framework ni módulos ES. Cada archivo JavaScript se carga con una etiqueta `<script>` y se registra en el espacio de nombres global `window.ImmichTV`. Esto mantiene la compatibilidad con el motor Chromium 63 de Tizen 5.0 y permite abrir `index.html` directamente.
+
+## Capas
+
+| Archivo | Responsabilidad |
+| --- | --- |
+| `js/config.js` | Claves de `localStorage`, valores por defecto, normalización de URLs, formato de fechas/duración y utilidades de Tizen (salir, mantener pantalla encendida) |
+| `js/api.js` | Cliente XHR de Immich: autenticación, álbumes, búsqueda, URLs de miniaturas y vídeo |
+| `js/focus.js` | Sistema de foco para el mando: barra de navegación, rejilla, lista y desplazamiento |
+| `js/keyboard.js` | Teclado en pantalla para introducir texto con el mando |
+| `js/views.js` | Render de la pantalla de conexión, rejillas, álbumes, ajustes y estados vacíos/error |
+| `js/viewer.js` | Visor a pantalla completa, presentación y controles de vídeo |
+| `js/app.js` | Arranque, restauración de sesión, navegación, paginación, diálogos y enrutado de teclas |
+
+`index.html` contiene el esqueleto fijo (barra lateral, cabecera, visor, teclado y diálogos) y `css/app.css` define el aspecto para 1920×1080.
+
+## Flujo de arranque
+
+1. `app.js` lee la conexión y las preferencias de `localStorage`.
+2. Si hay token, crea el cliente y valida la sesión con `GET /api/users/me`.
+3. Si la sesión es válida, carga la biblioteca; si no, muestra la pantalla de conexión con el error.
+4. Al conectar, se guarda el token (nunca la contraseña) y se cargan los datos.
+
+## Autenticación
+
+Se admiten dos modos:
+
+- **Cuenta:** `POST /api/auth/login` con `{ email, password }`. La respuesta incluye `accessToken`, que se envía como `Authorization: Bearer <token>`.
+- **Clave API:** se envía `x-api-key: <clave>`.
+
+Las imágenes y los vídeos se cargan con `<img>`/`<video>`, que no permiten cabeceras personalizadas. Por eso el token viaja también en la cadena de consulta:
+
+- sesión: `?sessionKey=<token>`
+- clave API: `?apiKey=<clave>`
+
+Immich acepta ambos parámetros en su guardia de autenticación. Es una concesión práctica para un cliente de TV; implica que el token puede aparecer en registros del proxy o del servidor.
+
+## Endpoints usados
+
+| Uso | Endpoint |
+| --- | --- |
+| Login | `POST /api/auth/login` |
+| Usuario actual | `GET /api/users/me` |
+| Versión | `GET /api/server/version` |
+| Álbumes | `GET /api/albums` |
+| Detalle de álbum | `GET /api/albums/:id` |
+| Cronología / búsqueda | `POST /api/search/metadata` |
+| Miniatura | `GET /api/assets/:id/thumbnail?size=thumbnail` |
+| Vista previa | `GET /api/assets/:id/thumbnail?size=preview` |
+| Vídeo | `GET /api/assets/:id/video/playback` |
+
+La búsqueda usa los campos planos `page`, `size` y `order`. Son los más estables entre versiones: siguen presentes en servidores actuales aunque estén marcados como obsoletos. La respuesta se normaliza desde `{ assets: { items, count, nextPage, nextCursor } }`.
+
+Para los álbumes se intenta primero `albumIds: [id]` y, si el servidor responde `400`/`422`, se reintenta con `albumId: id`. En versiones antiguas, el detalle del álbum ya incluye `assets`, y se usa directamente sin paginar.
+
+## Paginación
+
+- Tamaño de página: 100 elementos.
+- Se piden más páginas al acercar el foco al final de la rejilla.
+- El visor también puede pedir más páginas al llegar al último elemento (`onNeedMore`).
+- `addUnique` evita duplicados por `id` si el servidor cambia entre páginas.
+
+## Foco y teclas
+
+`focus.js` mantiene dos zonas: `nav` (barra lateral) y `content` (rejilla o lista). En una rejilla, ← en la primera columna entra en la navegación y → vuelve al contenido. El foco se refleja con la clase `.focused`, no con el foco nativo del navegador, para controlar el aspecto en la TV.
+
+Códigos de tecla relevantes:
+
+- flechas: 37–40
+- OK: 13
+- Atrás: 10009 (y 461 en algunos entornos)
+- Salir: 10182
+- Reproducir/pausar: 415, 179, 10252
+- Detener: 413
+- Avance/retroceso: 417 / 412
+- Canal +/−: 427 / 428 (saltar de elemento en el visor)
+- AvPág/RePág: 34 / 33 (equivalente a Canal +/− en el visor)
+
+`keydown` se captura en `document`; los códigos usados se `preventDefault()` para que el navegador de la TV no desplace la página.
+
+## Visor
+
+- Fotos: vista previa `preview` de Immich, adecuada para 1080p.
+- Vídeos: `<video>` con `video/playback`; se envían `Range` al servidor para permitir la búsqueda.
+- Presentación: temporizador con barra de progreso; se pausa al abrir el teclado o al cerrar el visor.
+- Precarga: se crean objetos `Image` para las fotos contiguas.
+- Errores: se muestran en el visor y OK reintenta.
+
+## Persistencia
+
+Se guarda en `localStorage`:
+
+- `immichtv.connection.v1`: URL, modo, token, tipo de token, correo, nombre, id de usuario y versión del servidor.
+- `immichtv.preferences.v1`: intervalo de presentación y si debe iniciarse automáticamente.
+
+No se guarda la contraseña. «Cerrar sesión» borra la conexión y vuelve a la pantalla inicial.
+
+## Decisiones de compatibilidad
+
+- Sin módulos ES ni `import`/`export`.
+- Sin optional chaining, nullish coalescing, `AbortController` ni `gap` de CSS.
+- XHR en lugar de `fetch` para controlar timeouts en Tizen.
+- `IntersectionObserver` con degradación a carga directa si no existe.
+- CSS con `grid-gap` y variables, compatibles con Chromium 63.
+- Sin dependencias de npm: el empaquetado y el servidor de desarrollo usan solo módulos de Node.
+
+## Empaquetado
+
+`scripts/package.mjs` escribe un ZIP válido (cabeceras locales, directorio central y EOCD) con compresión deflate de Node. Incluye `config.xml`, `index.html`, `icon.png`, `css/` y `js/`. Con `--sign` copia los archivos a un directorio temporal y delega en `tizen package`, que añade las firmas del perfil.
+
+`scripts/check.mjs` comprueba la sintaxis con `node --check`, valida el manifiesto, el tamaño del icono y que las referencias de `index.html` existan.
+
+## Ideas para ampliar
+
+- Búsqueda por texto, personas o lugares.
+- Favoritos y recuerdos.
+- Precarga de vídeos y selección de calidad.
+- Caché de miniaturas en IndexedDB.
+- Modo ambiental con reloj y fotos.
+- Descarga del original para fotos panorámicas.

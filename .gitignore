@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.wgt
+.tizen/
+tizen-studio/
+profiles.xml
+author.p12
+*.p12
+.DS_Store
+Thumbs.db
+.vscode/

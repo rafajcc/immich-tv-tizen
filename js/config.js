@@ -1,0 +1,249 @@
+/*
+ * Immich TV - configuration, storage helpers and formatting utilities.
+ * Plain ES5/ES2015 syntax on purpose: Tizen 5.0 runs Chromium 63.
+ */
+(function (global) {
+  'use strict';
+
+  var TV = (global.ImmichTV = global.ImmichTV || {});
+
+  TV.CONNECTION_KEY = 'immichtv.connection.v1';
+  TV.PREFS_KEY = 'immichtv.preferences.v1';
+  TV.APP_NAME = 'Immich TV';
+  TV.APP_VERSION = '1.0.0';
+
+  TV.defaultConnection = function () {
+    return {
+      serverUrl: '',
+      mode: 'account',
+      token: '',
+      tokenType: '',
+      email: '',
+      name: '',
+      userId: '',
+      version: ''
+    };
+  };
+
+  TV.defaultPrefs = function () {
+    return {
+      slideshowSeconds: 8,
+      autoSlideshow: true
+    };
+  };
+
+  TV.readJSON = function (key) {
+    try {
+      var raw = global.localStorage.getItem(key);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  };
+
+  TV.writeJSON = function (key, value) {
+    try {
+      global.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  TV.removeKey = function (key) {
+    try {
+      global.localStorage.removeItem(key);
+    } catch (e) {
+      /* ignore */
+    }
+  };
+
+  TV.loadConnection = function () {
+    var saved = TV.readJSON(TV.CONNECTION_KEY) || {};
+    var base = TV.defaultConnection();
+    var key;
+    for (key in base) {
+      if (Object.prototype.hasOwnProperty.call(base, key) && typeof saved[key] !== 'undefined') {
+        base[key] = saved[key];
+      }
+    }
+    base.serverUrl = TV.normalizeServerUrl(base.serverUrl);
+    return base;
+  };
+
+  TV.saveConnection = function (connection) {
+    TV.writeJSON(TV.CONNECTION_KEY, connection);
+  };
+
+  TV.clearConnection = function () {
+    TV.removeKey(TV.CONNECTION_KEY);
+  };
+
+  TV.loadPrefs = function () {
+    var saved = TV.readJSON(TV.PREFS_KEY) || {};
+    var base = TV.defaultPrefs();
+    var key;
+    for (key in base) {
+      if (Object.prototype.hasOwnProperty.call(base, key) && typeof saved[key] !== 'undefined') {
+        base[key] = saved[key];
+      }
+    }
+    if (typeof base.slideshowSeconds !== 'number' || base.slideshowSeconds < 2) {
+      base.slideshowSeconds = TV.defaultPrefs().slideshowSeconds;
+    }
+    return base;
+  };
+
+  TV.savePrefs = function (prefs) {
+    TV.writeJSON(TV.PREFS_KEY, prefs);
+  };
+
+  /**
+   * Accepts "immich.local:2283", "https://photos.example.com/", or a URL that
+   * ends in /api and turns it into a clean base URL without a trailing slash.
+   */
+  TV.normalizeServerUrl = function (raw) {
+    var url = String(raw || '').trim();
+    if (!url) return '';
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
+      url = 'http://' + url;
+    }
+    url = url.replace(/\/+$/, '');
+    url = url.replace(/\/api$/i, '');
+    return url;
+  };
+
+  TV.isHttpUrl = function (raw) {
+    return /^https?:\/\/[^\s/]+/i.test(TV.normalizeServerUrl(raw));
+  };
+
+  TV.isVideo = function (asset) {
+    if (!asset) return false;
+    return asset.type === 'VIDEO' || asset.isVideo === true;
+  };
+
+  TV.assetDate = function (asset) {
+    if (!asset) return '';
+    return asset.localDateTime || asset.fileCreatedAt || (asset.exifInfo && asset.exifInfo.dateTimeOriginal) || '';
+  };
+
+  TV.assetDuration = function (asset) {
+    if (!asset) return '';
+    if (asset.duration) return asset.duration;
+    if (asset.exifInfo && asset.exifInfo.duration) return asset.exifInfo.duration;
+    return '';
+  };
+
+  TV.months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+  TV.formatDate = function (value) {
+    if (!value) return '';
+    var date = value instanceof Date ? value : new Date(value);
+    if (isNaN(date.getTime())) return '';
+    return date.getDate() + ' ' + TV.months[date.getMonth()] + ' ' + date.getFullYear();
+  };
+
+  TV.formatDateTime = function (value) {
+    if (!value) return '';
+    var date = value instanceof Date ? value : new Date(value);
+    if (isNaN(date.getTime())) return '';
+    var hours = date.getHours();
+    var minutes = date.getMinutes();
+    return TV.formatDate(date) + ' · ' + (hours < 10 ? '0' : '') + hours + ':' + (minutes < 10 ? '0' : '') + minutes;
+  };
+
+  TV.formatDuration = function (value) {
+    if (value === null || typeof value === 'undefined' || value === '') return '';
+    var total = 0;
+    var parts;
+    if (typeof value === 'number') {
+      total = value > 1000 ? value / 1000 : value;
+    } else {
+      var text = String(value).trim();
+      if (/^\d+(\.\d+)?$/.test(text)) {
+        var number = parseFloat(text);
+        total = number > 1000 ? number / 1000 : number;
+      } else {
+        text = text.split('.')[0];
+        parts = text.split(':');
+        if (parts.length === 3) {
+          total = parseInt(parts[0], 10) * 3600 + parseInt(parts[1], 10) * 60 + parseInt(parts[2], 10);
+        } else if (parts.length === 2) {
+          total = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+        } else {
+          total = parseInt(text, 10) || 0;
+        }
+      }
+    }
+    total = Math.max(0, Math.round(total));
+    var hours = Math.floor(total / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    var seconds = total % 60;
+    if (hours > 0) {
+      return hours + ':' + (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+    }
+    return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+  };
+
+  TV.formatNumber = function (value) {
+    var number = Number(value);
+    if (!isFinite(number)) return '0';
+    return String(number).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  };
+
+  TV.escapeHtml = function (value) {
+    return String(value === null || typeof value === 'undefined' ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
+  TV.parseVersion = function (value) {
+    var match = String(value || '').match(/(\d+)\.(\d+)\.(\d+)/);
+    if (!match) return null;
+    return [parseInt(match[1], 10), parseInt(match[2], 10), parseInt(match[3], 10)];
+  };
+
+  TV.compareVersion = function (a, b) {
+    var left = TV.parseVersion(a);
+    var right = TV.parseVersion(b);
+    if (!left || !right) return 0;
+    for (var i = 0; i < 3; i++) {
+      if (left[i] !== right[i]) return left[i] - right[i];
+    }
+    return 0;
+  };
+
+  TV.isTizen = function () {
+    return typeof global.tizen !== 'undefined';
+  };
+
+  TV.hasTizenObject = function (name) {
+    return TV.isTizen() && global.tizen[name];
+  };
+
+  TV.exitApp = function () {
+    try {
+      if (TV.isTizen() && global.tizen.application) {
+        global.tizen.application.getCurrentApplication().exit();
+        return true;
+      }
+    } catch (e) {
+      /* ignore */
+    }
+    return false;
+  };
+
+  TV.setScreenAwake = function () {
+    try {
+      if (TV.isTizen() && global.tizen.power) {
+        global.tizen.power.request('SCREEN', 'SCREEN_NORMAL');
+      }
+    } catch (e) {
+      /* privilege may be missing; not fatal */
+    }
+  };
+})(window);
