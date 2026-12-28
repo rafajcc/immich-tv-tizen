@@ -13,7 +13,7 @@
     api: null,
     assets: [],
     index: 0,
-    prefs: { slideshowSeconds: 8, autoSlideshow: true },
+    prefs: { slideshowSeconds: 8, autoSlideshow: false },
     onClose: null,
     onNeedMore: null,
     playing: false,
@@ -250,17 +250,29 @@
         /* ignore */
       }
       els.image.hidden = false;
-      els.image.setAttribute('src', state.api.thumbnailUrl(asset.id, 'preview'));
-
+      var previewUrl = state.api.thumbnailUrl(asset.id, 'preview');
+      var fullUrl = state.api.thumbnailUrl(asset.id, 'fullsize');
       els.image.onload = function () {
         if (token !== state.loadToken) return;
         setLoading(false);
         if (state.playing) beginSlideTimer();
+        /* Upgrade to the original-sized web preview for a sharp fullscreen
+         * image; if the server cannot provide it, keep the preview. */
+        if (els.image.getAttribute('src') !== fullUrl) {
+          var hiRes = new global.Image();
+          hiRes.onload = function () {
+            if (token === state.loadToken && els.image.getAttribute('src') === previewUrl) {
+              els.image.setAttribute('src', fullUrl);
+            }
+          };
+          hiRes.src = fullUrl;
+        }
       };
       els.image.onerror = function () {
         if (token !== state.loadToken) return;
         onMediaError('No se pudo cargar esta imagen.');
       };
+      els.image.setAttribute('src', previewUrl);
     }
 
     updateChrome();

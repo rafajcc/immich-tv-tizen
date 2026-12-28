@@ -21,10 +21,10 @@ npm run check
 npm run package
 ```
 
-Se crea `dist/immich-tv-1.0.0.wgt`. Para ver su contenido:
+Se crea `dist/immich-tv-1.1.0.wgt`. Para ver su contenido:
 
 ```sh
-unzip -l dist/immich-tv-1.0.0.wgt
+unzip -l dist/immich-tv-1.1.0.wgt
 ```
 
 ## 3. Crear el perfil de certificado
@@ -62,7 +62,7 @@ TIZEN_CERT_PROFILE="NOMBRE_DEL_PERFIL" \
 npm run package -- --sign
 ```
 
-El resultado es `dist/immich-tv-1.0.0-signed.wgt`.
+El resultado es `dist/immich-tv-1.1.0-signed.wgt`.
 
 ### Firmar manualmente
 
@@ -71,7 +71,7 @@ Si prefieres usar Tizen Studio o el comando directamente:
 ```sh
 mkdir -p .tizen/package
 cd .tizen/package
-unzip -o ../../dist/immich-tv-1.0.0.wgt
+unzip -o ../../dist/immich-tv-1.1.0.wgt
 tizen package -t wgt -s NOMBRE_DEL_PERFIL -- .
 ```
 
@@ -124,7 +124,7 @@ Con el paquete firmado en `dist/`:
 ```sh
 cd dist
 tizen install-permit -t <TARGET>
-tizen install -t <TARGET> --name immich-tv-1.0.0-signed.wgt -- .
+tizen install -t <TARGET> --name immich-tv-1.1.0-signed.wgt -- .
 tizen run -t <TARGET> -p immichtv01.ImmichTV
 ```
 

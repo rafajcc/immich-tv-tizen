@@ -532,18 +532,22 @@ img {
 /* ------------------------------------------------------------------ */
 
 .tile-grid {
-  display: grid;
-  grid-gap: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  margin: 0 -6px;
   padding-bottom: 10px;
 }
 
 .tile {
   position: relative;
-  width: 100%;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  margin: 0 6px 12px;
   padding: 0;
   border: 0;
   background: transparent;
-  border-radius: 12px;
+  border-radius: 10px;
   text-align: left;
 }
 
@@ -553,7 +557,7 @@ img {
   width: 100%;
   padding-top: 100%;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 2px solid var(--border-soft);
   background: var(--panel-2);
 }
@@ -665,15 +669,19 @@ img {
 }
 
 .album-grid {
-  display: grid;
-  grid-gap: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  margin: 0 -9px;
   padding-bottom: 10px;
 }
 
 .album-tile {
   position: relative;
+  box-sizing: border-box;
+  flex: 0 0 auto;
   display: block;
-  width: 100%;
+  margin: 0 9px 18px;
   padding: 0;
   border: 2px solid var(--border-soft);
   border-radius: 15px;

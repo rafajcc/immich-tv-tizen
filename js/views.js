@@ -46,9 +46,19 @@
     );
   }
 
-  function wireImage(img, wrapper) {
+  function wireImage(img, wrapper, hqUrl) {
+    var upgraded = false;
     img.addEventListener('load', function () {
       wrapper.classList.add('loaded');
+      /* Start with a light thumbnail, then replace it with a sharp preview. */
+      if (hqUrl && !upgraded && img.getAttribute('src') !== hqUrl) {
+        upgraded = true;
+        var hq = new global.Image();
+        hq.onload = function () {
+          if (img.getAttribute('src') !== hqUrl) img.src = hqUrl;
+        };
+        hq.src = hqUrl;
+      }
     });
     img.addEventListener('error', function () {
       wrapper.classList.add('failed');
@@ -64,13 +74,21 @@
 
   function columnsFor(kind) {
     var width = global.innerWidth || 1920;
-    var columns = width >= 1600 ? 5 : width >= 1180 ? 4 : 3;
-    if (kind === 'albums') columns = Math.max(2, columns - 1);
+    var columns = width >= 1600 ? 6 : width >= 1180 ? 5 : 4;
+    if (kind === 'albums') columns = Math.max(2, columns - 2);
     return columns;
   }
 
-  function applyColumns(container, columns) {
+  /* Flexbox widths work on every Tizen version (including Tizen 3.0, where
+   * CSS Grid is unavailable). The inline gridTemplateColumns is kept for
+   * browsers that use CSS Grid. */
+  function applyColumns(container, columns, gap) {
     container.style.gridTemplateColumns = 'repeat(' + columns + ', 1fr)';
+    var width = 'calc(' + (100 / columns) + '% - ' + (gap || 12) + 'px)';
+    var children = container.children;
+    for (var i = 0; i < children.length; i++) {
+      children[i].style.width = width;
+    }
   }
 
   function videoBadge(asset) {
@@ -91,6 +109,7 @@
     var img = element('img');
     img.alt = '';
     img.setAttribute('src', app.api().thumbnailUrl(asset.id, 'thumbnail'));
+    var hqUrl = app.api().thumbnailUrl(asset.id, 'preview');
     img.draggable = false;
 
     var shade = element('span', 'tile-shade');
@@ -102,7 +121,7 @@
     if (TV.isVideo(asset)) thumb.appendChild(videoBadge(asset));
 
     tile.appendChild(thumb);
-    wireImage(img, thumb);
+    wireImage(img, thumb, hqUrl);
 
     activateOnClick(tile, function () {
       onActivate(index);
@@ -127,13 +146,13 @@
       items = Array.prototype.slice.call(grid.children);
     }
     var columns = columnsFor('assets');
-    applyColumns(grid, columns);
     var i;
     for (i = startIndex; i < assets.length; i++) {
       var tile = createAssetTile(app, assets[i], i, options.onOpen);
       grid.appendChild(tile);
       items.push(tile);
     }
+    applyColumns(grid, columns);
     return { items: items, columns: columns };
   }
 
@@ -149,7 +168,7 @@
       img.setAttribute('src', app.api().thumbnailUrl(album.albumThumbnailAssetId, 'thumbnail'));
       img.draggable = false;
       cover.appendChild(img);
-      wireImage(img, cover);
+      wireImage(img, cover, app.api().thumbnailUrl(album.albumThumbnailAssetId, 'preview'));
     } else {
       cover.classList.add('empty');
       var initial = (album.albumName || '?').replace(/^\s+/, '').charAt(0).toUpperCase() || '?';
@@ -175,7 +194,6 @@
     container.innerHTML = '';
     var grid = element('div', 'album-grid');
     var columns = columnsFor('albums');
-    applyColumns(grid, columns);
     var items = [];
     var i;
     for (i = 0; i < albums.length; i++) {
@@ -183,6 +201,7 @@
       grid.appendChild(tile);
       items.push(tile);
     }
+    applyColumns(grid, columns, 18);
     container.appendChild(grid);
     return { items: items, columns: columns };
   }
@@ -190,13 +209,14 @@
   function renderSkeleton(container, count, kind) {
     container.innerHTML = '';
     var grid = element('div', kind === 'albums' ? 'album-grid' : 'tile-grid');
-    applyColumns(grid, columnsFor(kind === 'albums' ? 'albums' : 'assets'));
+    var columns = columnsFor(kind === 'albums' ? 'albums' : 'assets');
     var i;
     for (i = 0; i < count; i++) {
       var cell = element('div', kind === 'albums' ? 'album-tile skeleton' : 'tile skeleton');
       cell.appendChild(element('span', kind === 'albums' ? 'album-cover shimmer' : 'thumb shimmer'));
       grid.appendChild(cell);
     }
+    applyColumns(grid, columns, kind === 'albums' ? 18 : 12);
     container.appendChild(grid);
   }
 

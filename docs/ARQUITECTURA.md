@@ -48,8 +48,9 @@ Immich acepta ambos parámetros en su guardia de autenticación. Es una concesi�
 | Álbumes | `GET /api/albums` |
 | Detalle de álbum | `GET /api/albums/:id` |
 | Cronología / búsqueda | `POST /api/search/metadata` |
-| Miniatura | `GET /api/assets/:id/thumbnail?size=thumbnail` |
-| Vista previa | `GET /api/assets/:id/thumbnail?size=preview` |
+| Miniatura (carga rápida) | `GET /api/assets/:id/thumbnail?size=thumbnail` |
+| Vista previa (rejilla y visor) | `GET /api/assets/:id/thumbnail?size=preview` |
+| Imagen a tamaño original | `GET /api/assets/:id/thumbnail?size=fullsize` |
 | Vídeo | `GET /api/assets/:id/video/playback` |
 
 La búsqueda usa los campos planos `page`, `size` y `order`. Son los más estables entre versiones: siguen presentes en servidores actuales aunque estén marcados como obsoletos. La respuesta se normaliza desde `{ assets: { items, count, nextPage, nextCursor } }`.
@@ -84,7 +85,7 @@ Códigos de tecla relevantes:
 
 ## Visor
 
-- Fotos: vista previa `preview` de Immich, adecuada para 1080p.
+- Fotos: carga rápida con `preview` y mejora progresiva a `fullsize` (tamaño original codificado para web, con vuelta a `preview` si el servidor no lo ofrece). Al abrir una foto no arranca la presentación: OK la inicia o la pausa.
 - Vídeos: `<video>` con `video/playback`; se envían `Range` al servidor para permitir la búsqueda.
 - Presentación: temporizador con barra de progreso; se pausa al abrir el teclado o al cerrar el visor.
 - Precarga: se crean objetos `Image` para las fotos contiguas.
@@ -95,7 +96,7 @@ Códigos de tecla relevantes:
 Se guarda en `localStorage`:
 
 - `immichtv.connection.v1`: URL, modo, token, tipo de token, correo, nombre, id de usuario y versión del servidor.
-- `immichtv.preferences.v1`: intervalo de presentación y si debe iniciarse automáticamente.
+- `immichtv.preferences.v1`: intervalo de presentación, si debe iniciarse automáticamente (No por defecto) y tipo de teclado.
 
 No se guarda la contraseña. «Cerrar sesión» borra la conexión y vuelve a la pantalla inicial.
 
@@ -105,7 +106,9 @@ No se guarda la contraseña. «Cerrar sesión» borra la conexión y vuelve a la
 - Sin optional chaining, nullish coalescing, `AbortController` ni `gap` de CSS.
 - XHR en lugar de `fetch` para controlar timeouts en Tizen.
 - `IntersectionObserver` con degradación a carga directa si no existe.
-- CSS con `grid-gap` y variables, compatibles con Chromium 63.
+- Rejillas con flexbox y anchos calculados en JS, sin depender de CSS Grid (Tizen 3.0 no lo soporta y mostraba una foto por fila).
+- Mejora progresiva de calidad: `thumbnail` → `preview` en la rejilla y `preview` → `fullsize` en el visor.
+- Variables CSS y márgenes en lugar de `gap`, compatibles con Chromium 63.
 - Sin dependencias de npm: el empaquetado y el servidor de desarrollo usan solo módulos de Node.
 
 ## Empaquetado

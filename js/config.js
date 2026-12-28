@@ -10,7 +10,7 @@
   TV.CONNECTION_KEY = 'immichtv.connection.v1';
   TV.PREFS_KEY = 'immichtv.preferences.v1';
   TV.APP_NAME = 'Immich TV';
-  TV.APP_VERSION = '1.0.0';
+  TV.APP_VERSION = '1.1.0';
 
   TV.defaultConnection = function () {
     return {
@@ -28,8 +28,9 @@
   TV.defaultPrefs = function () {
     return {
       slideshowSeconds: 8,
-      autoSlideshow: true,
-      keyboardMode: 'native'
+      autoSlideshow: false,
+      keyboardMode: 'native',
+      stillOnOpenMigration: true
     };
   };
 
@@ -95,6 +96,13 @@
     }
     if (base.keyboardMode !== 'native' && base.keyboardMode !== 'integrated') {
       base.keyboardMode = TV.defaultPrefs().keyboardMode;
+    }
+    /* One-time migration from 1.0.x: opening a photo no longer starts the
+     * slideshow automatically, matching Immich's web viewer. */
+    if (!saved.stillOnOpenMigration) {
+      base.autoSlideshow = false;
+      base.stillOnOpenMigration = true;
+      TV.writeJSON(TV.PREFS_KEY, base);
     }
     return base;
   };
