@@ -8,10 +8,10 @@ La app es una Tizen Web Application estática: no hay bundler, framework ni mód
 | --- | --- |
 | `js/config.js` | Claves de `localStorage`, valores por defecto, normalización de URLs, formato de fechas/duración y utilidades de Tizen (salir, mantener pantalla encendida) |
 | `js/api.js` | Cliente XHR de Immich: autenticación, álbumes, búsqueda, URLs de miniaturas y vídeo |
-| `js/focus.js` | Sistema de foco para el mando: barra de navegación, rejilla, lista y desplazamiento |
+| `js/focus.js` | Sistema de foco para el mando: barra de navegación, rejilla regular, filas justificadas de altura variable, lista y desplazamiento |
 | `js/native-input.js` | Entrada nativa de Samsung (`<input>` enfocado) para usar el IME del televisor |
 | `js/keyboard.js` | Teclado integrado de respaldo para introducir texto con el mando |
-| `js/views.js` | Render de la pantalla de conexión, rejillas, álbumes, ajustes y estados vacíos/error |
+| `js/views.js` | Render de la pantalla de conexión, cronología justificada, álbumes, ajustes y estados vacíos/error |
 | `js/viewer.js` | Visor a pantalla completa, presentación y controles de vídeo |
 | `js/app.js` | Arranque, restauración de sesión, navegación, paginación, diálogos y enrutado de teclas |
 
@@ -47,13 +47,13 @@ Immich acepta ambos parámetros en su guardia de autenticación. Es una concesi�
 | Versión | `GET /api/server/version` |
 | Álbumes | `GET /api/albums` |
 | Detalle de álbum | `GET /api/albums/:id` |
-| Cronología / búsqueda | `POST /api/search/metadata` |
+| Cronología / favoritos / vídeos / álbumes | `POST /api/search/metadata` (con `isFavorite: true`, `type: 'VIDEO'` o `albumIds`) |
 | Miniatura (carga rápida) | `GET /api/assets/:id/thumbnail?size=thumbnail` |
 | Vista previa (rejilla y visor) | `GET /api/assets/:id/thumbnail?size=preview` |
 | Imagen a tamaño original | `GET /api/assets/:id/thumbnail?size=fullsize` |
 | Vídeo | `GET /api/assets/:id/video/playback` |
 
-La búsqueda usa los campos planos `page`, `size` y `order`. Son los más estables entre versiones: siguen presentes en servidores actuales aunque estén marcados como obsoletos. La respuesta se normaliza desde `{ assets: { items, count, nextPage, nextCursor } }`.
+La búsqueda usa los campos planos `page`, `size` y `order`, además de `isFavorite` y `type` para las secciones Favoritos y Vídeos. Son los más estables entre versiones: siguen presentes en servidores actuales aunque estén marcados como obsoletos. La respuesta se normaliza desde `{ assets: { items, count, nextPage, nextCursor } }`. Si un servidor antiguo ignora los filtros, `filterAssetPage` aplica `isFavorite`/`type` en el cliente y la paginación continúa hasta agotar la biblioteca.
 
 Para los álbumes se intenta primero `albumIds: [id]` y, si el servidor responde `400`/`422`, se reintenta con `albumId: id`. En versiones antiguas, el detalle del álbum ya incluye `assets`, y se usa directamente sin paginar.
 
@@ -66,7 +66,9 @@ Para los álbumes se intenta primero `albumIds: [id]` y, si el servidor responde
 
 ## Foco y teclas
 
-`focus.js` mantiene dos zonas: `nav` (barra lateral) y `content` (rejilla o lista). En una rejilla, ← en la primera columna entra en la navegación y → vuelve al contenido. El foco se refleja con la clase `.focused`, no con el foco nativo del navegador, para controlar el aspecto en la TV.
+`focus.js` mantiene dos zonas: `nav` (barra lateral) y `content` (cronología justificada, rejilla de álbumes o lista de ajustes). En la cronología, las filas tienen alturas distintas y se navega por el índice `rows` calculado en `views.js`: ↑ ↓ elige el elemento más cercano en horizontal de la fila siguiente, y ← en el primer elemento entra en la navegación. El foco se refleja con la clase `.focused`, no con el foco nativo del navegador, para controlar el aspecto en la TV.
+
+La tecla **Info** (código 457, también 73 en algunos mandos) abre el índice lateral de años, gestionado en `app.js`: ↑ ↓ selecciona año, OK desplaza a la primera foto de ese año y Atrás devuelve el foco a la cronología.
 
 Códigos de tecla relevantes:
 
@@ -106,7 +108,7 @@ No se guarda la contraseña. «Cerrar sesión» borra la conexión y vuelve a la
 - Sin optional chaining, nullish coalescing, `AbortController` ni `gap` de CSS.
 - XHR en lugar de `fetch` para controlar timeouts en Tizen.
 - `IntersectionObserver` con degradación a carga directa si no existe.
-- Rejillas con flexbox y anchos calculados en JS, sin depender de CSS Grid (Tizen 3.0 no lo soporta y mostraba una foto por fila).
+- Rejillas y cronología justificada con flexbox y tamaños calculados en JS a partir de `width`/`height`, sin depender de CSS Grid (Tizen 3.0 no lo soporta y mostraba una foto por fila). Las fechas se agrupan por día y mes usando `localDateTime` sin conversión de zona horaria.
 - Mejora progresiva de calidad: `thumbnail` → `preview` en la rejilla y `preview` → `fullsize` en el visor.
 - Variables CSS y márgenes en lugar de `gap`, compatibles con Chromium 63.
 - Sin dependencias de npm: el empaquetado y el servidor de desarrollo usan solo módulos de Node.
@@ -120,7 +122,7 @@ No se guarda la contraseña. «Cerrar sesión» borra la conexión y vuelve a la
 ## Ideas para ampliar
 
 - Búsqueda por texto, personas o lugares.
-- Favoritos y recuerdos.
+- Recuerdos y mapas.
 - Precarga de vídeos y selección de calidad.
 - Caché de miniaturas en IndexedDB.
 - Modo ambiental con reloj y fotos.

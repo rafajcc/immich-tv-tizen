@@ -243,6 +243,20 @@
     return this.search({ page: page, size: size, order: 'desc' }, { timeout: 30000 });
   };
 
+  ImmichApi.prototype.favoritesPage = function (page, size) {
+    return this.search(
+      { page: page, size: size, order: 'desc', isFavorite: true },
+      { timeout: 30000 }
+    );
+  };
+
+  ImmichApi.prototype.videosPage = function (page, size) {
+    return this.search(
+      { page: page, size: size, order: 'desc', type: 'VIDEO' },
+      { timeout: 30000 }
+    );
+  };
+
   ImmichApi.prototype.albumSearchPage = function (albumId, page, size, usePlural) {
     var body = { page: page, size: size, order: 'desc' };
     if (usePlural) {

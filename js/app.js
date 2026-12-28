@@ -9,16 +9,48 @@
   var PAGE_SIZE = 100;
   var app = {};
 
+  var TIMELINE_VIEWS = {
+    library: {
+      title: 'Fotos',
+      method: 'timelinePage',
+      emptyTitle: 'Tu biblioteca está vacía',
+      emptyText: 'Sube fotos o vídeos a Immich y aparecerán aquí.'
+    },
+    favorites: {
+      title: 'Favoritos',
+      method: 'favoritesPage',
+      filter: 'favorite',
+      emptyTitle: 'No hay favoritos',
+      emptyText: 'Marca fotos o vídeos como favoritos en Immich para verlos aquí.'
+    },
+    videos: {
+      title: 'Vídeos',
+      method: 'videosPage',
+      filter: 'video',
+      emptyTitle: 'No hay vídeos',
+      emptyText: 'Los vídeos de tu biblioteca aparecerán aquí.'
+    }
+  };
+
   var state = {
     connection: TV.loadConnection(),
     prefs: TV.loadPrefs(),
     api: null,
     view: 'library',
     setupReturn: false,
-    library: emptyPage(),
+    timelines: {
+      library: emptyPage(),
+      favorites: emptyPage(),
+      videos: emptyPage()
+    },
     albums: { items: null, loading: false, promise: null },
     album: emptyAlbum(),
-    currentAssets: null
+    currentAssets: null,
+    yearFocus: false,
+    yearIndex: 0,
+    yearButtons: [],
+    yearJumps: [],
+    contentFocusIndex: 0
   };
 
   var toastTimer = null;
@@ -48,10 +80,15 @@
   }
 
   function resetCaches() {
-    state.library = emptyPage();
+    state.timelines = {
+      library: emptyPage(),
+      favorites: emptyPage(),
+      videos: emptyPage()
+    };
     state.albums = { items: null, loading: false, promise: null };
     state.album = emptyAlbum();
     state.currentAssets = null;
+    closeYearRail(false);
   }
 
   function byId(id) {
@@ -250,10 +287,8 @@
     var view = state.view;
     if (view === 'album' && state.album.id) {
       navigate('album', { albumId: state.album.id, albumName: state.album.name, refresh: true });
-    } else if (view === 'albums') {
-      navigate('albums');
-    } else if (view === 'settings') {
-      navigate('settings');
+    } else if (view === 'albums' || view === 'settings' || TIMELINE_VIEWS[view]) {
+      navigate(view);
     } else {
       navigate('library');
     }
@@ -437,104 +472,137 @@
     });
   }
 
-  function loadLibrary(reset) {
-    var lib = state.library;
-    if (lib.loading) return lib.promise || Promise.resolve(0);
-    if (!reset && lib.done) return Promise.resolve(0);
+  function filterAssetPage(items, filter) {
+    if (!filter) return items || [];
+    var out = [];
+    var i;
+    for (i = 0; i < (items || []).length; i++) {
+      var asset = items[i];
+      if (!asset) continue;
+      if (filter === 'favorite' && !asset.isFavorite) continue;
+      if (filter === 'video' && !TV.isVideo(asset)) continue;
+      out.push(asset);
+    }
+    return out;
+  }
+
+  function loadTimeline(view, reset) {
+    var config = TIMELINE_VIEWS[view];
+    if (!config) return Promise.resolve(0);
+    var page = state.timelines[view];
+    if (page.loading) return page.promise || Promise.resolve(0);
+    if (!reset && page.done) return Promise.resolve(0);
 
     if (reset) {
-      lib.items = [];
-      lib.page = 0;
-      lib.done = false;
+      page.items = [];
+      page.page = 0;
+      page.done = false;
     }
-    lib.loading = true;
-    lib.promise = state.api
-      .timelinePage(lib.page + 1, PAGE_SIZE)
+    page.loading = true;
+    page.promise = state.api[config.method](page.page + 1, PAGE_SIZE)
       .then(function (result) {
-        if (state.view !== 'library') {
-          lib.loading = false;
-          lib.promise = null;
+        if (state.view !== view) {
+          page.loading = false;
+          page.promise = null;
           return 0;
         }
-        var added = addUnique(lib.items, result.items);
-        lib.page += 1;
-        lib.done = result.items.length < PAGE_SIZE;
-        lib.loading = false;
-        lib.promise = null;
-        renderLibraryView(reset);
+        var added = addUnique(page.items, filterAssetPage(result.items, config.filter));
+        page.page += 1;
+        /* Servers that ignore our filter still return full pages, so only
+         * finish when the raw page was short. */
+        page.done = result.items.length < PAGE_SIZE;
+        page.loading = false;
+        page.promise = null;
+        renderTimelineView(reset);
         return added;
       })
       .catch(function (error) {
-        lib.loading = false;
-        lib.promise = null;
-        if (state.view !== 'library') return 0;
-        if (handleApiError(error, 'la biblioteca')) return 0;
-        if (!lib.items.length) {
+        page.loading = false;
+        page.promise = null;
+        if (state.view !== view) return 0;
+        if (handleApiError(error, config.title.toLowerCase())) return 0;
+        if (!page.items.length) {
           var result = renderLoadError(body(), error, function () {
-            loadLibrary(true);
+            loadTimeline(view, true);
           });
           TV.Focus.setContent({
             items: result.items,
             columns: 1,
             onEnter: activateElement
           });
-          setHeader('Biblioteca', 'No se pudo cargar');
+          setHeader(config.title, 'No se pudo cargar');
         } else {
           toast('No se pudieron cargar más elementos.', 'error');
         }
         return 0;
       });
 
-    return lib.promise;
+    return page.promise;
   }
 
-  function renderLibraryView(firstPage) {
-    var lib = state.library;
-    var container = body();
-    if (firstPage) {
-      if (!lib.items.length) {
-        var empty = TV.views.renderMessage(container, {
-          title: lib.done ? 'Tu biblioteca está vacía' : 'Sin elementos',
-          text: 'Sube fotos o vídeos a Immich y aparecerán aquí.',
-          actionLabel: 'Actualizar',
-          onAction: function () {
-            loadLibrary(true);
-          },
-          icon: ''
-        });
-        TV.Focus.setContent({ items: empty.items, columns: 1, onEnter: activateElement });
-        updateLibrarySubtitle();
-        return;
+  function renderTimelineGrid(items, cacheKey, onEmpty) {
+    var keepIndex = state.yearFocus ? state.contentFocusIndex : TV.Focus.currentIndex();
+    var keepScroll = body().scrollTop;
+    var result = TV.views.renderGrid(app, body(), items, {
+      cacheKey: cacheKey,
+      onOpen: openViewerAt,
+      onYearJump: function (index) {
+        TV.Focus.focusContent(index);
       }
-      var result = TV.views.renderGrid(app, container, lib.items, {
-        startIndex: 0,
-        onOpen: openViewerAt
-      });
-      TV.Focus.setContent({
-        items: result.items,
-        columns: result.columns,
-        onEnter: activateElement,
-        onFocus: onGridFocus
-      });
-    } else {
-      var start = TV.Focus.getItems().length;
-      var result2 = TV.views.renderGrid(app, container, lib.items, {
-        append: true,
-        startIndex: start,
-        onOpen: openViewerAt
-      });
-      TV.Focus.updateItems(result2.items);
-    }
-    state.currentAssets = lib.items;
-    updateLibrarySubtitle();
+    });
+    state.yearButtons = result.rail
+      ? Array.prototype.slice.call(result.rail.querySelectorAll('.year-button'))
+      : [];
+    state.yearJumps = result.jumpYears || [];
+    TV.Focus.setContent({
+      items: result.items,
+      columns: result.columns,
+      rows: result.rows,
+      startIndex: keepIndex,
+      resetScroll: false,
+      onEnter: activateElement,
+      onFocus: onGridFocus
+    });
+    body().scrollTop = keepScroll;
+    state.contentFocusIndex = TV.Focus.currentIndex();
+    if (typeof onEmpty === 'function' && !result.items.length) onEmpty();
+    return result;
   }
 
-  function updateLibrarySubtitle() {
-    if (state.view !== 'library') return;
-    var count = state.library.items.length;
+  function renderTimelineView(firstPage) {
+    var config = TIMELINE_VIEWS[state.view];
+    if (!config) return;
+    var page = state.timelines[state.view];
+    var container = body();
+    if (!page.items.length) {
+      var empty = TV.views.renderMessage(container, {
+        title: page.done ? config.emptyTitle : 'Sin elementos',
+        text: config.emptyText,
+        actionLabel: 'Actualizar',
+        onAction: function () {
+          loadTimeline(state.view, true);
+        },
+        icon: ''
+      });
+      state.yearButtons = [];
+      state.yearJumps = [];
+      TV.Focus.setContent({ items: empty.items, columns: 1, onEnter: activateElement });
+      updateTimelineHeader();
+      return;
+    }
+    renderTimelineGrid(page.items, state.view);
+    state.currentAssets = page.items;
+    updateTimelineHeader();
+  }
+
+  function updateTimelineHeader() {
+    var config = TIMELINE_VIEWS[state.view];
+    if (!config) return;
+    var page = state.timelines[state.view];
+    var count = page.items.length;
     setHeader(
-      'Biblioteca',
-      count ? TV.formatNumber(count) + (state.library.done ? ' elementos' : '+ elementos') : 'Tu cronología de Immich'
+      config.title,
+      count ? TV.formatNumber(count) + (page.done ? ' elementos' : '+ elementos') : 'Tu cronología de Immich'
     );
   }
 
@@ -633,13 +701,13 @@
             album.done = true;
             album.loading = false;
             album.promise = null;
-            if (state.view === 'album' && state.album.id === album.id) renderAlbumView(true);
+            if (state.view === 'album' && state.album.id === album.id) renderAlbumView();
             return album.items.length;
           }
           return fetchAlbumPage(album, 1).then(function (added) {
             album.loading = false;
             album.promise = null;
-            if (state.view === 'album' && state.album.id === album.id) renderAlbumView(true);
+            if (state.view === 'album' && state.album.id === album.id) renderAlbumView();
             return added;
           });
         })
@@ -662,7 +730,7 @@
       .then(function (added) {
         album.loading = false;
         album.promise = null;
-        if (state.view === 'album' && state.album.id === album.id) renderAlbumView(false);
+        if (state.view === 'album' && state.album.id === album.id) renderAlbumView();
         return added;
       })
       .catch(function (error) {
@@ -698,43 +766,26 @@
       });
   }
 
-  function renderAlbumView(firstPage) {
+  function renderAlbumView() {
     var album = state.album;
     var container = body();
-    if (firstPage) {
-      if (!album.items.length) {
-        var empty = TV.views.renderMessage(container, {
-          title: 'Este álbum está vacío',
-          text: 'Añade fotos o vídeos desde Immich.',
-          actionLabel: 'Actualizar',
-          onAction: function () {
-            loadAlbum(true);
-          },
-          icon: ''
-        });
-        TV.Focus.setContent({ items: empty.items, columns: 1, onEnter: activateElement });
-        updateAlbumHeader();
-        return;
-      }
-      var result = TV.views.renderGrid(app, container, album.items, {
-        startIndex: 0,
-        onOpen: openViewerAt
+    if (!album.items.length) {
+      var empty = TV.views.renderMessage(container, {
+        title: 'Este álbum está vacío',
+        text: 'Añade fotos o vídeos desde Immich.',
+        actionLabel: 'Actualizar',
+        onAction: function () {
+          loadAlbum(true);
+        },
+        icon: ''
       });
-      TV.Focus.setContent({
-        items: result.items,
-        columns: result.columns,
-        onEnter: activateElement,
-        onFocus: onGridFocus
-      });
-    } else {
-      var start = TV.Focus.getItems().length;
-      var result2 = TV.views.renderGrid(app, container, album.items, {
-        append: true,
-        startIndex: start,
-        onOpen: openViewerAt
-      });
-      TV.Focus.updateItems(result2.items);
+      state.yearButtons = [];
+      state.yearJumps = [];
+      TV.Focus.setContent({ items: empty.items, columns: 1, onEnter: activateElement });
+      updateAlbumHeader();
+      return;
     }
+    renderTimelineGrid(album.items, 'album-' + album.id);
     state.currentAssets = album.items;
     updateAlbumHeader();
   }
@@ -762,16 +813,14 @@
 
   function onGridFocus(index) {
     var total = TV.Focus.getItems().length;
-    if (!total) return;
-    if (index >= total - 8) {
-      if (state.view === 'library') loadLibrary(false);
-      else if (state.view === 'album') loadAlbum(false);
-    }
+    if (!total || index < total - 8) return;
+    if (TIMELINE_VIEWS[state.view]) loadTimeline(state.view, false);
+    else if (state.view === 'album') loadAlbum(false);
   }
 
   function loadMoreForViewer() {
-    if (state.view === 'library') {
-      return loadLibrary(false).then(function (added) {
+    if (TIMELINE_VIEWS[state.view]) {
+      return loadTimeline(state.view, false).then(function (added) {
         return added > 0;
       });
     }
@@ -807,6 +856,89 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Year rail (Immich's vertical year index)                            */
+  /* ------------------------------------------------------------------ */
+
+  function activeRailEl() {
+    var el = body().querySelector('.year-rail');
+    return el || null;
+  }
+
+  function applyYearFocus() {
+    var rail = activeRailEl();
+    if (rail) rail.classList.toggle('focused', state.yearFocus);
+    for (var i = 0; i < state.yearButtons.length; i++) {
+      state.yearButtons[i].classList.toggle('focused', state.yearFocus && i === state.yearIndex);
+    }
+    if (state.yearFocus && state.yearButtons[state.yearIndex]) {
+      try {
+        state.yearButtons[state.yearIndex].scrollIntoView({ block: 'nearest' });
+      } catch (e) {
+        state.yearButtons[state.yearIndex].scrollIntoView(false);
+      }
+    }
+  }
+
+  function openYearRail() {
+    if (!state.yearButtons.length) return;
+    state.contentFocusIndex = TV.Focus.currentIndex();
+    var focusedTile = TV.Focus.getItems()[state.contentFocusIndex];
+    var assetIndex = focusedTile && typeof focusedTile.__index === 'number' ? focusedTile.__index : 0;
+    var chosen = 0;
+    for (var i = 0; i < state.yearJumps.length; i++) {
+      if (state.yearJumps[i].firstIndex <= assetIndex) chosen = i;
+    }
+    state.yearFocus = true;
+    state.yearIndex = chosen;
+    TV.Focus.setEnabled(false);
+    applyYearFocus();
+    setFooter('↑ ↓ elegir año · OK saltar · Atrás volver a las fotos');
+  }
+
+  function closeYearRail(restoreFocus) {
+    if (!state.yearFocus) return;
+    state.yearFocus = false;
+    applyYearFocus();
+    TV.Focus.setEnabled(true);
+    if (restoreFocus) TV.Focus.focusContent(state.contentFocusIndex);
+    updateFooterForView();
+  }
+
+  function handleYearKey(code) {
+    if (!state.yearFocus) return false;
+    var count = state.yearButtons.length;
+    if (code === 38) {
+      state.yearIndex = state.yearIndex > 0 ? state.yearIndex - 1 : Math.max(0, count - 1);
+      applyYearFocus();
+      return true;
+    }
+    if (code === 40) {
+      state.yearIndex = state.yearIndex < count - 1 ? state.yearIndex + 1 : 0;
+      applyYearFocus();
+      return true;
+    }
+    if (code === 13) {
+      var button = state.yearButtons[state.yearIndex];
+      closeYearRail(false);
+      if (button && button.__activate) button.__activate();
+      return true;
+    }
+    if (code === 37 || code === 39 || code === 457 || code === 10009 || code === 461 || code === 27) {
+      closeYearRail(true);
+      return true;
+    }
+    return false;
+  }
+
+  function updateFooterForView() {
+    if (TIMELINE_VIEWS[state.view]) {
+      setFooter('OK abrir · ← menú · Info años · Atrás salir');
+    } else if (state.view === 'album') {
+      setFooter('OK abrir · Info años · Atrás volver a álbumes');
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Navigation                                                          */
   /* ------------------------------------------------------------------ */
 
@@ -817,23 +949,21 @@
     syncConnectionChrome();
     TV.Keyboard.close();
     if (TV.NativeInput.isOpen()) TV.NativeInput.dismiss();
+    closeYearRail(false);
     state.view = view;
 
-    if (view === 'library') {
-      TV.Focus.setActiveView('library');
-      setFooter('OK abrir · ← menú · Atrás salir');
-      if (options.refresh || !state.library.items.length) {
-        if (options.refresh) {
-          /* keep the current grid while refreshing from settings? show it */
-        }
-        if (!state.library.items.length) {
-          TV.views.renderSkeleton(body(), 15, 'assets');
-          TV.Focus.setContent({ items: [], columns: 1 });
-          setHeader('Biblioteca', 'Cargando…');
-        }
-        loadLibrary(true);
+    if (TIMELINE_VIEWS[view]) {
+      var config = TIMELINE_VIEWS[view];
+      var page = state.timelines[view];
+      TV.Focus.setActiveView(view);
+      updateFooterForView();
+      if (options.refresh || !page.items.length) {
+        TV.views.renderSkeleton(body(), 15, 'assets');
+        TV.Focus.setContent({ items: [], columns: 1 });
+        setHeader(config.title, 'Cargando…');
+        loadTimeline(view, true);
       } else {
-        renderLibraryView(true);
+        renderTimelineView(true);
       }
       return;
     }
@@ -858,7 +988,7 @@
       state.album.id = albumId;
       state.album.name = albumName;
       TV.Focus.setActiveView('albums');
-      setFooter('OK abrir · Atrás volver a álbumes');
+      updateFooterForView();
       setHeader(albumName || 'Álbum', 'Cargando…');
       TV.views.renderSkeleton(body(), 15, 'assets');
       TV.Focus.setContent({ items: [], columns: 1 });
@@ -877,7 +1007,7 @@
       navigate('albums');
       return;
     }
-    if (state.view === 'settings') {
+    if (state.view === 'settings' || (TIMELINE_VIEWS[state.view] && state.view !== 'library')) {
       navigate('library');
       return;
     }
@@ -997,6 +1127,23 @@
       return;
     }
 
+    if (state.yearFocus) {
+      if (handleYearKey(code)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+
+    if ((code === 457 || code === 73) && !byId('screen-main').hidden && state.yearButtons.length) {
+      if (TIMELINE_VIEWS[state.view] || state.view === 'album') {
+        openYearRail();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+    }
+
     if (!byId('screen-setup').hidden) {
       var handler = byId('screen-setup').__setupKey;
       if (typeof handler === 'function' && handler(code)) {
@@ -1069,6 +1216,19 @@
 
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) TV.setScreenAwake();
+    });
+
+    var resizeTimer = null;
+    global.addEventListener('resize', function () {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        if (state.yearFocus || TV.Viewer.isOpen()) return;
+        if (TIMELINE_VIEWS[state.view] && state.timelines[state.view].items.length) {
+          renderTimelineView(false);
+        } else if (state.view === 'album' && state.album.items.length) {
+          renderAlbumView();
+        }
+      }, 220);
     });
 
     if (state.connection.token) {

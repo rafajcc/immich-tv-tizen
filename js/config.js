@@ -10,7 +10,7 @@
   TV.CONNECTION_KEY = 'immichtv.connection.v1';
   TV.PREFS_KEY = 'immichtv.preferences.v1';
   TV.APP_NAME = 'Immich TV';
-  TV.APP_VERSION = '1.1.0';
+  TV.APP_VERSION = '1.2.0';
 
   TV.defaultConnection = function () {
     return {
@@ -148,21 +148,99 @@
   };
 
   TV.months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  TV.weekdays = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+
+  /**
+   * Immich's localDateTime carries the local wall clock with a trailing "Z"
+   * (for example "2026-12-18T22:29:51.000Z"). Parsing the fields directly
+   * avoids shifting the day when the TV is set to a different timezone.
+   */
+  TV.localDateParts = function (value) {
+    if (!value) return null;
+    var text = String(value);
+    var match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(text);
+    if (!match) {
+      var date = value instanceof Date ? value : new Date(text);
+      if (isNaN(date.getTime())) return null;
+      return {
+        year: date.getFullYear(),
+        month: date.getMonth() + 1,
+        day: date.getDate(),
+        hour: date.getHours(),
+        minute: date.getMinutes(),
+        weekday: date.getDay(),
+        dateKey:
+          date.getFullYear() +
+          '-' +
+          (date.getMonth() + 1 < 10 ? '0' : '') +
+          (date.getMonth() + 1) +
+          '-' +
+          (date.getDate() < 10 ? '0' : '') +
+          date.getDate()
+      };
+    }
+    var year = parseInt(match[1], 10);
+    var month = parseInt(match[2], 10);
+    var day = parseInt(match[3], 10);
+    var hour = match[4] ? parseInt(match[4], 10) : 0;
+    var minute = match[5] ? parseInt(match[5], 10) : 0;
+    var weekday = new Date(year, month - 1, day).getDay();
+    return {
+      year: year,
+      month: month,
+      day: day,
+      hour: hour,
+      minute: minute,
+      weekday: weekday,
+      dateKey: match[1] + '-' + match[2] + '-' + match[3],
+      monthKey: match[1] + '-' + match[2]
+    };
+  };
 
   TV.formatDate = function (value) {
-    if (!value) return '';
-    var date = value instanceof Date ? value : new Date(value);
-    if (isNaN(date.getTime())) return '';
-    return date.getDate() + ' ' + TV.months[date.getMonth()] + ' ' + date.getFullYear();
+    var parts = TV.localDateParts(value);
+    if (!parts) return '';
+    return parts.day + ' ' + TV.months[parts.month - 1] + ' ' + parts.year;
+  };
+
+  TV.formatDayLabel = function (value) {
+    var parts = TV.localDateParts(value);
+    if (!parts) return '';
+    var name = TV.weekdays[parts.weekday];
+    return name.charAt(0).toUpperCase() + name.slice(1) + ', ' + parts.day + ' ' + TV.months[parts.month - 1];
+  };
+
+  TV.formatMonthLabel = function (monthKey) {
+    var parts = String(monthKey || '').split('-');
+    if (parts.length < 2) return '';
+    var month = parseInt(parts[1], 10);
+    if (!month || month < 1 || month > 12) return '';
+    return TV.months[month - 1] + ' ' + parts[0];
   };
 
   TV.formatDateTime = function (value) {
-    if (!value) return '';
-    var date = value instanceof Date ? value : new Date(value);
-    if (isNaN(date.getTime())) return '';
-    var hours = date.getHours();
-    var minutes = date.getMinutes();
-    return TV.formatDate(date) + ' · ' + (hours < 10 ? '0' : '') + hours + ':' + (minutes < 10 ? '0' : '') + minutes;
+    var parts = TV.localDateParts(value);
+    if (!parts) return TV.formatDate(value);
+    return (
+      TV.formatDate(value) +
+      ' · ' +
+      (parts.hour < 10 ? '0' : '') +
+      parts.hour +
+      ':' +
+      (parts.minute < 10 ? '0' : '') +
+      parts.minute
+    );
+  };
+
+  /** Aspect ratio (width / height) used by Immich's justified timeline. */
+  TV.assetRatio = function (asset) {
+    if (!asset) return 1;
+    var ratio = Number(asset.ratio);
+    if (ratio && isFinite(ratio) && ratio > 0) return Math.max(0.4, Math.min(3, ratio));
+    var width = Number(asset.width);
+    var height = Number(asset.height);
+    if (width > 0 && height > 0) return Math.max(0.4, Math.min(3, width / height));
+    return 1;
   };
 
   TV.formatDuration = function (value) {

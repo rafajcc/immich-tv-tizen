@@ -16,6 +16,7 @@
   var activeNavIndex = 0;
 
   var items = [];
+  var rows = null;
   var index = 0;
   var columns = 1;
   var mode = 'grid';
@@ -89,6 +90,7 @@
   function setActiveView(view) {
     var i;
     setNavIndexByView(view);
+    navIndex = activeNavIndex;
     for (i = 0; i < navItems.length; i++) {
       if (i === activeNavIndex) {
         navItems[i].classList.add('active');
@@ -101,6 +103,7 @@
   function setContent(config) {
     config = config || {};
     items = slice(config.items);
+    rows = config.rows ? slice(config.rows) : null;
     columns = Math.max(1, config.columns || 1);
     mode = config.mode || (columns > 1 ? 'grid' : 'list');
     handlers = config;
@@ -148,8 +151,71 @@
     return true;
   }
 
+  function currentRowInfo() {
+    if (!rows || !rows.length) return null;
+    for (var r = 0; r < rows.length; r++) {
+      var list = rows[r];
+      for (var p = 0; p < list.length; p++) {
+        if (list[p] === index) return { row: r, pos: p, list: list };
+      }
+    }
+    return null;
+  }
+
+  function moveVariableRow(dx, dy) {
+    var info = currentRowInfo();
+    if (!info) return false;
+    var list = info.list;
+    var next = index;
+
+    if (dx === -1) {
+      if (info.pos > 0) next = list[info.pos - 1];
+      else return enterNavFromContent();
+    } else if (dx === 1) {
+      if (info.pos < list.length - 1) next = list[info.pos + 1];
+      else {
+        notifyFocus();
+        return true;
+      }
+    } else if (dy !== 0) {
+      var target = rows[info.row + dy];
+      if (!target || !target.length) {
+        notifyFocus();
+        return true;
+      }
+      var curEl = items[index];
+      var curRect = curEl && curEl.getBoundingClientRect ? curEl.getBoundingClientRect() : null;
+      var curCenter = curRect && curRect.width ? curRect.left + curRect.width / 2 : 0;
+      var best = target[0];
+      var bestDistance = Infinity;
+      var i;
+      for (i = 0; i < target.length; i++) {
+        var el = items[target[i]];
+        var rect = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+        var center =
+          rect && rect.width
+            ? rect.left + rect.width / 2
+            : (i / Math.max(1, target.length - 1)) * (global.innerWidth || 1920);
+        var distance = Math.abs(center - curCenter);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = target[i];
+        }
+      }
+      next = best;
+    }
+
+    if (next !== index) {
+      index = next;
+      apply();
+    }
+    notifyFocus();
+    return true;
+  }
+
   function moveContent(dx, dy) {
     if (!items.length) return false;
+    if (rows && mode === 'grid') return moveVariableRow(dx, dy);
     var next = index;
     var column = index % columns;
 
@@ -247,6 +313,7 @@
   function clear() {
     removeFocused();
     items = [];
+    rows = null;
     handlers = {};
     index = 0;
     zone = 'nav';

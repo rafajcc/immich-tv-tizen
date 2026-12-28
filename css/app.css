@@ -528,7 +528,7 @@ img {
 }
 
 /* ------------------------------------------------------------------ */
-/* Media grids                                                         */
+/* Media grids and Immich-style justified timeline                      */
 /* ------------------------------------------------------------------ */
 
 .tile-grid {
@@ -539,27 +539,134 @@ img {
   padding-bottom: 10px;
 }
 
+.timeline {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  padding-bottom: 16px;
+}
+
+.timeline-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.month-heading {
+  margin: 22px 0 12px;
+  padding: 0 0 8px;
+  border-bottom: 2px solid var(--border-soft);
+  color: var(--accent-strong);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.month-heading:first-child {
+  margin-top: 4px;
+}
+
+.day-heading {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin-bottom: 8px;
+}
+
+.day-heading-title {
+  padding: 3px 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.timeline-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.year-rail {
+  flex: none;
+  width: 92px;
+  margin-left: 18px;
+  position: sticky;
+  top: 4px;
+  max-height: calc(100vh - 260px);
+  overflow-y: auto;
+  padding: 2px 0 12px;
+  border-left: 2px solid var(--border-soft);
+  scrollbar-width: none;
+}
+
+.year-rail::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.year-rail.focused {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+  border-radius: 0 12px 12px 0;
+}
+
+.year-button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 4px;
+  padding: 6px 4px;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.year-button.focused {
+  background: var(--accent);
+  border-color: var(--text);
+  color: #ffffff;
+  box-shadow: 0 0 0 4px var(--focus);
+}
+
 .tile {
   position: relative;
+  display: block;
   box-sizing: border-box;
   flex: 0 0 auto;
-  margin: 0 6px 12px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
-  border-radius: 10px;
+  border-radius: 8px;
   text-align: left;
+}
+
+.tile-grid .tile {
+  margin: 0 6px 12px;
+  border-radius: 10px;
 }
 
 .thumb {
   position: relative;
   display: block;
   width: 100%;
-  padding-top: 100%;
+  height: 100%;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 2px solid var(--border-soft);
   background: var(--panel-2);
+}
+
+.tile-grid .thumb {
+  padding-top: 100%;
+  height: auto;
+  border-radius: 10px;
 }
 
 .thumb img {
@@ -672,7 +779,7 @@ img {
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
-  margin: 0 -9px;
+  margin: 0 -4px;
   padding-bottom: 10px;
 }
 
@@ -681,7 +788,7 @@ img {
   box-sizing: border-box;
   flex: 0 0 auto;
   display: block;
-  margin: 0 9px 18px;
+  margin: 0 4px 18px;
   padding: 0;
   border: 2px solid var(--border-soft);
   border-radius: 15px;
@@ -693,7 +800,7 @@ img {
 .album-cover {
   position: relative;
   display: block;
-  padding-top: 64%;
+  padding-top: 100%;
   background: var(--panel-2);
   overflow: hidden;
 }
@@ -728,20 +835,16 @@ img {
   color: var(--accent-strong);
 }
 
-.album-overlay {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 60px 20px 18px;
-  background: linear-gradient(to top, rgba(11, 18, 32, 0.96), rgba(11, 18, 32, 0));
+.album-caption {
+  display: block;
+  padding: 15px 18px 18px;
 }
 
 .album-name {
   display: block;
   font-size: 21px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -749,10 +852,13 @@ img {
 
 .album-count {
   display: block;
-  margin-top: 3px;
-  color: #e2e8f0;
+  margin-top: 5px;
+  color: var(--muted);
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .album-tile.focused {

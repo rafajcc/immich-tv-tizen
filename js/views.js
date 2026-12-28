@@ -72,10 +72,12 @@
     }
   }
 
+  var TIMELINE_GAP = 8;
+
   function columnsFor(kind) {
     var width = global.innerWidth || 1920;
     var columns = width >= 1600 ? 6 : width >= 1180 ? 5 : 4;
-    if (kind === 'albums') columns = Math.max(2, columns - 2);
+    if (kind === 'albums') columns = Math.max(2, columns - 1);
     return columns;
   }
 
@@ -100,10 +102,11 @@
     return badge;
   }
 
-  function createAssetTile(app, asset, index, onActivate) {
+  function createAssetTile(app, asset) {
     var tile = element('button', 'tile');
     tile.type = 'button';
     tile.tabIndex = -1;
+    tile.__asset = asset;
 
     var thumb = element('span', 'thumb');
     var img = element('img');
@@ -113,7 +116,7 @@
     img.draggable = false;
 
     var shade = element('span', 'tile-shade');
-    var date = element('span', 'tile-date', TV.formatDate(TV.assetDate(asset)));
+    var date = element('span', 'tile-date', TV.formatDateTime(TV.assetDate(asset)));
 
     thumb.appendChild(img);
     thumb.appendChild(shade);
@@ -122,38 +125,201 @@
 
     tile.appendChild(thumb);
     wireImage(img, thumb, hqUrl);
-
     activateOnClick(tile, function () {
-      onActivate(index);
+      if (tile.__activate) tile.__activate();
     });
     return tile;
   }
 
+  function groupByDay(assets) {
+    var groups = [];
+    var i;
+    for (i = 0; i < assets.length; i++) {
+      var parts = TV.localDateParts(TV.assetDate(assets[i]));
+      var dayKey = parts ? parts.dateKey : 'sin-fecha';
+      var monthKey = parts ? parts.monthKey : '';
+      var last = groups.length ? groups[groups.length - 1] : null;
+      if (!last || last.dayKey !== dayKey) {
+        groups.push({
+          dayKey: dayKey,
+          monthKey: monthKey,
+          dateValue: TV.assetDate(assets[i]),
+          items: []
+        });
+        last = groups[groups.length - 1];
+      }
+      last.items.push({ asset: assets[i], index: i, ratio: TV.assetRatio(assets[i]) });
+    }
+    return groups;
+  }
+
+  function packRows(items, width, targetHeight) {
+    var rows = [];
+    var current = [];
+    var ratioSum = 0;
+    var i;
+    for (i = 0; i < items.length; i++) {
+      var item = items[i];
+      var needed = (ratioSum + item.ratio) * targetHeight + current.length * TIMELINE_GAP;
+      if (current.length && needed > width) {
+        rows.push({ items: current, ratioSum: ratioSum, full: true });
+        current = [];
+        ratioSum = 0;
+      }
+      current.push(item);
+      ratioSum += item.ratio;
+    }
+    if (current.length) {
+      rows.push({ items: current, ratioSum: ratioSum, full: false });
+    }
+    return rows;
+  }
+
+  /**
+   * Immich's web timeline uses a justified layout: photos keep their original
+   * aspect ratio, share a row height and fill the row width, grouped by day
+   * and month with a year rail on the right. Implemented with flexbox and
+   * computed pixel sizes so Tizen 3.0 renders it identically to newer TVs.
+   */
   function renderGrid(app, container, assets, options) {
     options = options || {};
-    var append = !!options.append;
-    var startIndex = options.startIndex || 0;
-    var grid = append ? container.querySelector('.tile-grid') : null;
-    var items;
-    if (!grid) {
-      append = false;
-      startIndex = 0;
-      container.innerHTML = '';
-      grid = element('div', 'tile-grid');
-      container.appendChild(grid);
-      items = [];
-    } else {
-      items = Array.prototype.slice.call(grid.children);
+    var cacheKey = options.cacheKey || 'default';
+    /* Reuse DOM nodes only within the same collection, never across views. */
+    if (!container.__timelineCache || container.__timelineCache.key !== cacheKey) {
+      container.__timelineCache = { key: cacheKey, tiles: {} };
     }
-    var columns = columnsFor('assets');
+    var cache = container.__timelineCache.tiles;
+    container.innerHTML = '';
+
+    var timeline = element('div', 'timeline');
+    var content = element('div', 'timeline-content');
+    var rail = element('div', 'year-rail');
+    timeline.appendChild(content);
+    timeline.appendChild(rail);
+    container.appendChild(timeline);
+
+    var measuredWidth = content.clientWidth || Math.max(160, (global.innerWidth || 1920) - 360);
+    var width = Math.max(120, measuredWidth - 2);
+    var targetHeight = Math.max(110, Math.min(340, Math.round(width / 4.5)));
+
+    var groups = groupByDay(assets);
+    var items = [];
+    var rowIndices = [];
+    var maxColumns = 1;
+    var jumpYears = [];
+    var seenYears = {};
+    var lastMonth = '';
+
     var i;
-    for (i = startIndex; i < assets.length; i++) {
-      var tile = createAssetTile(app, assets[i], i, options.onOpen);
-      grid.appendChild(tile);
-      items.push(tile);
+    for (i = 0; i < groups.length; i++) {
+      var group = groups[i];
+      if (group.monthKey && group.monthKey !== lastMonth) {
+        var monthHeading = element('div', 'month-heading', TV.formatMonthLabel(group.monthKey));
+        monthHeading.setAttribute('data-month', group.monthKey);
+        content.appendChild(monthHeading);
+        lastMonth = group.monthKey;
+      }
+
+      var year = group.dayKey.slice(0, 4);
+      if (!seenYears[year]) {
+        seenYears[year] = true;
+        jumpYears.push({ year: year, firstIndex: group.items[0].index, dayKey: group.dayKey });
+      }
+
+      var dayHeading = element('div', 'day-heading');
+      dayHeading.setAttribute('data-day', group.dayKey);
+      dayHeading.setAttribute('data-year', year);
+      dayHeading.setAttribute('title', TV.formatDate(group.dateValue));
+      dayHeading.appendChild(element('span', 'day-heading-title', TV.formatDayLabel(group.dateValue)));
+      content.appendChild(dayHeading);
+
+      var rows = packRows(group.items, width, targetHeight);
+      var r;
+      for (r = 0; r < rows.length; r++) {
+        var row = rows[r];
+        var rowHeight = row.full
+          ? (width - (row.items.length - 1) * TIMELINE_GAP) / row.ratioSum
+          : targetHeight;
+        var rowEl = element('div', 'timeline-row');
+        rowEl.style.height = Math.round(rowHeight) + 'px';
+        rowEl.style.marginBottom = TIMELINE_GAP + 'px';
+
+        var indices = [];
+        var j;
+        for (j = 0; j < row.items.length; j++) {
+          var entry = row.items[j];
+          var key = entry.asset.id || 'idx-' + entry.index;
+          var tile = cache[key];
+          if (!tile) {
+            tile = createAssetTile(app, entry.asset);
+            cache[key] = tile;
+          }
+          tile.__index = entry.index;
+          tile.__activate = (function (index) {
+            return function () {
+              if (typeof options.onOpen === 'function') options.onOpen(index);
+            };
+          })(entry.index);
+          tile.style.width = Math.round(entry.ratio * rowHeight) + 'px';
+          tile.style.height = Math.round(rowHeight) + 'px';
+          rowEl.appendChild(tile);
+          items.push(tile);
+          indices.push(items.length - 1);
+        }
+        rowIndices.push(indices);
+        if (indices.length > maxColumns) maxColumns = indices.length;
+        content.appendChild(rowEl);
+      }
     }
-    applyColumns(grid, columns);
-    return { items: items, columns: columns };
+
+    var y;
+    for (y = 0; y < jumpYears.length; y++) {
+      (function (jump) {
+        var button = element('button', 'year-button', jump.year);
+        button.type = 'button';
+        button.tabIndex = -1;
+        button.setAttribute('data-year', jump.year);
+        button.__activate = function () {
+          jump.scrollTo();
+          if (typeof options.onYearJump === 'function') options.onYearJump(jump.firstIndex);
+        };
+        button.addEventListener('click', function (event) {
+          event.preventDefault();
+          button.__activate();
+        });
+        rail.appendChild(button);
+        jump.scrollTo = function () {
+          var target = content.querySelector('[data-day="' + jump.dayKey + '"]');
+          if (target && target.scrollIntoView) {
+            try {
+              target.scrollIntoView({ block: 'start' });
+            } catch (e) {
+              target.scrollIntoView(true);
+            }
+          }
+        };
+      })(jumpYears[y]);
+    }
+
+    if (!jumpYears.length) rail.hidden = true;
+
+    return {
+      items: items,
+      columns: maxColumns,
+      rows: rowIndices,
+      jumpYears: jumpYears,
+      rail: rail
+    };
+  }
+
+  function albumMetaText(album) {
+    var start = TV.formatDate(album.startDate);
+    var end = TV.formatDate(album.endDate);
+    var count = typeof album.assetCount === 'number' ? album.assetCount : 0;
+    var countText = TV.formatNumber(count) + (count === 1 ? ' elemento' : ' elementos');
+    if (start && end && start !== end) return start + ' – ' + end + ' · ' + countText;
+    if (start) return start + ' · ' + countText;
+    return countText;
   }
 
   function createAlbumTile(app, album, index, onOpen) {
@@ -175,13 +341,12 @@
       cover.appendChild(element('span', 'album-placeholder', initial));
     }
 
-    var count = typeof album.assetCount === 'number' ? album.assetCount : 0;
-    var overlay = element('span', 'album-overlay');
-    overlay.appendChild(element('span', 'album-name', album.albumName || 'Álbum sin nombre'));
-    overlay.appendChild(element('span', 'album-count', TV.formatNumber(count) + (count === 1 ? ' elemento' : ' elementos')));
+    var caption = element('span', 'album-caption');
+    caption.appendChild(element('span', 'album-name', album.albumName || 'Álbum sin nombre'));
+    caption.appendChild(element('span', 'album-count', albumMetaText(album)));
 
     tile.appendChild(cover);
-    tile.appendChild(overlay);
+    tile.appendChild(caption);
 
     activateOnClick(tile, function () {
       onOpen(index);
@@ -201,7 +366,7 @@
       grid.appendChild(tile);
       items.push(tile);
     }
-    applyColumns(grid, columns, 18);
+    applyColumns(grid, columns, 8);
     container.appendChild(grid);
     return { items: items, columns: columns };
   }
@@ -216,7 +381,7 @@
       cell.appendChild(element('span', kind === 'albums' ? 'album-cover shimmer' : 'thumb shimmer'));
       grid.appendChild(cell);
     }
-    applyColumns(grid, columns, kind === 'albums' ? 18 : 12);
+    applyColumns(grid, columns, kind === 'albums' ? 8 : 12);
     container.appendChild(grid);
   }
 

@@ -8,8 +8,9 @@ Cliente **no oficial** de [Immich](https://immich.app/) para televisores Samsung
 
 - Inicio de sesión con correo y contraseña de Immich, o con una clave API.
 - Teclado nativo del televisor para escribir la dirección del servidor y las credenciales (con teclado integrado de respaldo).
-- Cronología paginada en cuadrícula densa (6 columnas en 1080p), con miniaturas que se refinan a vista previa nítida.
-- Lista de álbumes y vista de cada álbum.
+- Cronología paginada inspirada en la web de Immich: filas justificadas que conservan la proporción de cada foto, separadores de día y de mes, e índice lateral de años con salto rápido; miniaturas que se refinan a vista previa nítida.
+- Secciones **Fotos**, **Favoritos**, **Vídeos** y **Álbumes**, con tarjetas de álbum cuadradas y portada nítida, igual que en la web.
+- Vista de cada álbum con la misma cronología justificada y salto por años.
 - Visor a pantalla completa con fotos en alta calidad (mejora progresiva a tamaño original) y vídeos.
 - Al abrir una foto se queda quieta, como en la web de Immich; OK inicia o pausa la presentación automática (intervalo configurable de 5–60 s).
 - Precarga de las fotos contiguas para cambiar rápido.
@@ -72,7 +73,7 @@ Una clave con menos permisos conecta igualmente, pero las secciones que falten m
 | Pantalla | Mando |
 | --- | --- |
 | Navegación | Flechas para moverse, OK para entrar, Atrás para volver |
-| Rejilla | Flechas, OK abre el visor; ← en la primera columna abre el menú |
+| Cronología | Flechas se mueven entre filas de distinta altura, OK abre el visor; ← en la primera columna abre el menú; **Info** abre el índice de años (↑ ↓ elegir año, OK saltar, Atrás volver) |
 | Visor de fotos | ← → cambia de foto (como en la web), OK inicia/pausa la presentación, Atrás vuelve a la cuadrícula |
 | Visor de vídeo | ← → ±10 s, ↑ ↓ ±60 s, OK pausa, CH+ / CH− (o AvPág/RePág) salta de elemento, Atrás sale |
 | Ajustes | OK cambia el intervalo, el inicio automático o el tipo de teclado; Atrás vuelve |
@@ -84,20 +85,20 @@ Al editar la dirección del servidor, el correo, la contraseña o la clave API s
 
 ## Versión y actualizaciones
 
-La versión actual es **1.1.0** y su fuente de verdad es `config.xml`:
+La versión actual es **1.2.0** y su fuente de verdad es `config.xml`:
 
 ```xml
-<widget ... version="1.1.0" ...>
+<widget ... version="1.2.0" ...>
 ```
 
-Es el valor que ve Tizen y el que lee `scripts/package.mjs` para nombrar los paquetes (`dist/immich-tv-1.1.0.wgt` y `dist/immich-tv-1.1.0-signed.wgt`). Está repetido en otros ficheros, que conviene mantener sincronizados al subir de versión:
+Es el valor que ve Tizen y el que lee `scripts/package.mjs` para nombrar los paquetes (`dist/immich-tv-1.2.0.wgt` y `dist/immich-tv-1.2.0-signed.wgt`). Está repetido en otros ficheros, que conviene mantener sincronizados al subir de versión:
 
 | Fichero | Valor | Para qué |
 | --- | --- | --- |
-| `config.xml` | `version="1.1.0"` | **Oficial**: manifiesto y nombre del `.wgt` |
-| `package.json` | `"version": "1.1.0"` | `npm run check` comprueba que coincida con `config.xml` |
-| `js/config.js` | `TV.APP_VERSION = '1.1.0'` | Constante interna de la app |
-| `index.html` | `<span class="nav-version">v1.1</span>` | Etiqueta corta visible en el menú lateral |
+| `config.xml` | `version="1.2.0"` | **Oficial**: manifiesto y nombre del `.wgt` |
+| `package.json` | `"version": "1.2.0"` | `npm run check` comprueba que coincida con `config.xml` |
+| `js/config.js` | `TV.APP_VERSION = '1.2.0'` | Constante interna de la app |
+| `index.html` | `<span class="nav-version">v1.2</span>` | Etiqueta corta visible en el menú lateral |
 | `README.md`, `docs/TIZEN.md` | nombres de `.wgt` en los ejemplos | Documentación |
 
 `required_version="3.0"` de `config.xml` **no** es la versión de la app, sino la versión mínima de Tizen declarada en el manifiesto.
@@ -110,14 +111,14 @@ Genera un `.wgt` sin firmar (es un ZIP estándar):
 
 ```sh
 npm run package
-# dist/immich-tv-1.1.0.wgt
+# dist/immich-tv-1.2.0.wgt
 ```
 
 Para instalarlo en un televisor hay que firmarlo con un certificado que incluya el DUID de ese televisor. Con un perfil ya creado en Tizen Studio:
 
 ```sh
 npm run package -- --sign --profile NOMBRE_DEL_PERFIL
-# dist/immich-tv-1.1.0-signed.wgt
+# dist/immich-tv-1.2.0-signed.wgt
 ```
 
 El script busca Tizen CLI en `~/tizen-studio/tools/ide/bin/tizen`; puedes indicar otra ruta con `TIZEN_CLI` y el perfil con `TIZEN_CERT_PROFILE`. El proceso completo (modo desarrollador, SDB, certificados y `tizen install`) está en [docs/TIZEN.md](docs/TIZEN.md).
