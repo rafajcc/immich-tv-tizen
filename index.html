@@ -97,6 +97,18 @@
       <div id="viewer-progress" class="viewer-progress"><div id="viewer-progress-fill"></div></div>
     </div>
 
+    <div id="native-input-overlay" class="overlay native-input-overlay" hidden>
+      <div class="native-input-panel">
+        <p id="ni-title" class="native-input-title">Introducir texto</p>
+        <input id="ni-input" class="native-input-field" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <p id="ni-hint" class="native-input-hint"></p>
+        <div class="native-input-actions">
+          <button type="button" tabindex="-1" id="ni-ok" class="native-input-button primary">Aceptar</button>
+          <button type="button" tabindex="-1" id="ni-cancel" class="native-input-button">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
     <div id="keyboard-overlay" class="overlay keyboard-overlay" hidden>
       <div class="keyboard-panel">
         <div class="keyboard-head">
@@ -125,6 +137,7 @@
     <script src="js/api.js"></script>
     <script src="js/focus.js"></script>
     <script src="js/keyboard.js"></script>
+    <script src="js/native-input.js"></script>
     <script src="js/views.js"></script>
     <script src="js/viewer.js"></script>
     <script src="js/app.js"></script>

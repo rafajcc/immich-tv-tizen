@@ -298,7 +298,7 @@
 
     function openField(key, title, current, password, placeholder, apply) {
       focusKey = key;
-      TV.Keyboard.open({
+      var options = {
         title: title,
         value: current,
         password: password,
@@ -313,7 +313,15 @@
         onCancel: function () {
           applyFocus();
         }
-      });
+      };
+      var useNative = !app.prefs || app.prefs.keyboardMode !== 'integrated';
+      if (useNative && TV.NativeInput) {
+        options.email = key === 'email';
+        options.url = key === 'serverUrl';
+        TV.NativeInput.open(options);
+      } else {
+        TV.Keyboard.open(options);
+      }
     }
 
     function setMode(mode) {
@@ -629,6 +637,14 @@
     });
     list.appendChild(autoRow);
     items.push(autoRow);
+
+    var keyboardRow = settingsRow('Teclado en pantalla', prefs.keyboardMode === 'integrated' ? 'Integrado' : 'Nativo de la TV', {
+      onActivate: function () {
+        app.toggleKeyboardMode();
+      }
+    });
+    list.appendChild(keyboardRow);
+    items.push(keyboardRow);
 
     var logoutRow = settingsRow('Cerrar sesión en este televisor', '', {
       danger: true,

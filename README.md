@@ -74,10 +74,12 @@ Una clave con menos permisos conecta igualmente, pero las secciones que falten m
 | Rejilla | Flechas, OK abre el visor; ← en la primera columna abre el menú |
 | Visor de fotos | ← → cambia de foto, OK inicia/pausa la presentación, Atrás sale |
 | Visor de vídeo | ← → ±10 s, ↑ ↓ ±60 s, OK pausa, CH+ / CH− (o AvPág/RePág) salta de elemento, Atrás sale |
-| Ajustes | OK cambia el intervalo o el inicio automático; Atrás vuelve |
+| Ajustes | OK cambia el intervalo, el inicio automático o el tipo de teclado; Atrás vuelve |
 | Global | Salir (Exit) pide confirmación |
 
-En el navegador también funcionan las teclas equivalentes: flechas, Enter y Escape/Retroceso. En el teclado en pantalla puedes escribir directamente con el teclado físico.
+En el navegador también funcionan las teclas equivalentes: flechas, Enter y Escape/Retroceso.
+
+Al editar la dirección del servidor, el correo, la contraseña o la clave API se abre el **teclado nativo del televisor Samsung** (un `<input>` real enfocado al pulsar OK). Si en algún modelo el teclado de la TV no aparece o no confirma bien, ve a **Ajustes → Teclado en pantalla** y cambia a **Integrado** para usar el teclado propio de la app.
 
 ## Empaquetar e instalar
 

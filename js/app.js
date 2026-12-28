@@ -207,6 +207,7 @@
     state.setupReturn = !!options.returnToSettings;
     if (TV.Viewer.isOpen()) TV.Viewer.close();
     if (TV.Keyboard.isOpen()) TV.Keyboard.close();
+    if (TV.NativeInput.isOpen()) TV.NativeInput.dismiss();
     if (dialog.open) closeDialog(false);
     TV.Focus.clear();
     TV.Focus.setEnabled(false);
@@ -815,6 +816,7 @@
     screen('main');
     syncConnectionChrome();
     TV.Keyboard.close();
+    if (TV.NativeInput.isOpen()) TV.NativeInput.dismiss();
     state.view = view;
 
     if (view === 'library') {
@@ -897,6 +899,12 @@
     renderSettingsView(TV.Focus.currentIndex());
   }
 
+  function toggleKeyboardMode() {
+    state.prefs.keyboardMode = state.prefs.keyboardMode === 'native' ? 'integrated' : 'native';
+    TV.savePrefs(state.prefs);
+    renderSettingsView(TV.Focus.currentIndex());
+  }
+
   /* ------------------------------------------------------------------ */
   /* Remote control                                                      */
   /* ------------------------------------------------------------------ */
@@ -962,6 +970,14 @@
 
     if (dialog.open) {
       if (handleDialogKey(code)) event.preventDefault();
+      return;
+    }
+
+    if (TV.NativeInput.isOpen()) {
+      if (TV.NativeInput.handleEvent(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
       return;
     }
 
@@ -1034,6 +1050,7 @@
 
   function init() {
     TV.Keyboard.init();
+    TV.NativeInput.init();
     TV.Viewer.init();
     TV.Focus.init({
       navEl: byId('nav-items'),
@@ -1085,6 +1102,7 @@
   app.openSetupFromSettings = openSetupFromSettings;
   app.cycleSlideshowInterval = cycleSlideshowInterval;
   app.toggleAutoSlideshow = toggleAutoSlideshow;
+  app.toggleKeyboardMode = toggleKeyboardMode;
   app.confirmLogout = confirmLogout;
   app.toast = toast;
 

@@ -28,7 +28,8 @@
   TV.defaultPrefs = function () {
     return {
       slideshowSeconds: 8,
-      autoSlideshow: true
+      autoSlideshow: true,
+      keyboardMode: 'native'
     };
   };
 
@@ -91,6 +92,9 @@
     }
     if (typeof base.slideshowSeconds !== 'number' || base.slideshowSeconds < 2) {
       base.slideshowSeconds = TV.defaultPrefs().slideshowSeconds;
+    }
+    if (base.keyboardMode !== 'native' && base.keyboardMode !== 'integrated') {
+      base.keyboardMode = TV.defaultPrefs().keyboardMode;
     }
     return base;
   };

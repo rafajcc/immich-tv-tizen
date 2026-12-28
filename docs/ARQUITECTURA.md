@@ -9,12 +9,13 @@ La app es una Tizen Web Application estática: no hay bundler, framework ni mód
 | `js/config.js` | Claves de `localStorage`, valores por defecto, normalización de URLs, formato de fechas/duración y utilidades de Tizen (salir, mantener pantalla encendida) |
 | `js/api.js` | Cliente XHR de Immich: autenticación, álbumes, búsqueda, URLs de miniaturas y vídeo |
 | `js/focus.js` | Sistema de foco para el mando: barra de navegación, rejilla, lista y desplazamiento |
-| `js/keyboard.js` | Teclado en pantalla para introducir texto con el mando |
+| `js/native-input.js` | Entrada nativa de Samsung (`<input>` enfocado) para usar el IME del televisor |
+| `js/keyboard.js` | Teclado integrado de respaldo para introducir texto con el mando |
 | `js/views.js` | Render de la pantalla de conexión, rejillas, álbumes, ajustes y estados vacíos/error |
 | `js/viewer.js` | Visor a pantalla completa, presentación y controles de vídeo |
 | `js/app.js` | Arranque, restauración de sesión, navegación, paginación, diálogos y enrutado de teclas |
 
-`index.html` contiene el esqueleto fijo (barra lateral, cabecera, visor, teclado y diálogos) y `css/app.css` define el aspecto para 1920×1080.
+`index.html` contiene el esqueleto fijo (barra lateral, cabecera, visor, entrada nativa, teclado integrado y diálogos) y `css/app.css` define el aspecto para 1920×1080.
 
 ## Flujo de arranque
 
