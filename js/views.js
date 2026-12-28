@@ -475,6 +475,23 @@
         rows.push({ key: 'apikey', el: keyRow });
       }
 
+      var useIntegratedKeyboard = !!app.prefs && app.prefs.keyboardMode === 'integrated';
+      var keyboardRow = fieldRow(
+        'keyboard',
+        'Teclado',
+        useIntegratedKeyboard ? 'Integrado' : 'Nativo de la TV',
+        '',
+        function () {
+          app.setKeyboardMode(useIntegratedKeyboard ? 'native' : 'integrated');
+          focusKey = 'keyboard';
+          renderRows();
+          applyFocus();
+        },
+        ' subtle'
+      );
+      formEl.appendChild(keyboardRow);
+      rows.push({ key: 'keyboard', el: keyboardRow });
+
       var connectRow = element('button', 'field-button primary connect-row');
       connectRow.type = 'button';
       connectRow.tabIndex = -1;

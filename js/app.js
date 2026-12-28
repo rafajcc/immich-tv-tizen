@@ -899,9 +899,13 @@
     renderSettingsView(TV.Focus.currentIndex());
   }
 
-  function toggleKeyboardMode() {
-    state.prefs.keyboardMode = state.prefs.keyboardMode === 'native' ? 'integrated' : 'native';
+  function setKeyboardMode(mode) {
+    state.prefs.keyboardMode = mode === 'integrated' ? 'integrated' : 'native';
     TV.savePrefs(state.prefs);
+  }
+
+  function toggleKeyboardMode() {
+    setKeyboardMode(state.prefs.keyboardMode === 'native' ? 'integrated' : 'native');
     renderSettingsView(TV.Focus.currentIndex());
   }
 
@@ -1102,6 +1106,7 @@
   app.openSetupFromSettings = openSetupFromSettings;
   app.cycleSlideshowInterval = cycleSlideshowInterval;
   app.toggleAutoSlideshow = toggleAutoSlideshow;
+  app.setKeyboardMode = setKeyboardMode;
   app.toggleKeyboardMode = toggleKeyboardMode;
   app.confirmLogout = confirmLogout;
   app.toast = toast;
