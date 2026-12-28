@@ -7,7 +7,7 @@ Cliente **no oficial** de [Immich](https://immich.app/) para televisores Samsung
 ## Características
 
 - Inicio de sesión con correo y contraseña de Immich, o con una clave API.
-- Teclado en pantalla para escribir la dirección del servidor y las credenciales con el mando.
+- Teclado nativo del televisor para escribir la dirección del servidor y las credenciales (con teclado integrado de respaldo).
 - Cronología paginada de la biblioteca.
 - Lista de álbumes y vista de cada álbum.
 - Visor a pantalla completa con fotos y vídeos.
@@ -81,6 +81,28 @@ En el navegador también funcionan las teclas equivalentes: flechas, Enter y Esc
 
 Al editar la dirección del servidor, el correo, la contraseña o la clave API se abre el **teclado nativo del televisor Samsung** (un `<input>` real enfocado al pulsar OK). Si en algún modelo el teclado de la TV no aparece o no confirma bien, ve a **Ajustes → Teclado en pantalla** y cambia a **Integrado** para usar el teclado propio de la app.
 
+## Versión y actualizaciones
+
+La versión actual es **1.0.0** y su fuente de verdad es `config.xml`:
+
+```xml
+<widget ... version="1.0.0" ...>
+```
+
+Es el valor que ve Tizen y el que lee `scripts/package.mjs` para nombrar los paquetes (`dist/immich-tv-1.0.0.wgt` y `dist/immich-tv-1.0.0-signed.wgt`). Está repetido en otros ficheros, que conviene mantener sincronizados al subir de versión:
+
+| Fichero | Valor | Para qué |
+| --- | --- | --- |
+| `config.xml` | `version="1.0.0"` | **Oficial**: manifiesto y nombre del `.wgt` |
+| `package.json` | `"version": "1.0.0"` | `npm run check` comprueba que coincida con `config.xml` |
+| `js/config.js` | `TV.APP_VERSION = '1.0.0'` | Constante interna de la app |
+| `index.html` | `<span class="nav-version">v1.0</span>` | Etiqueta corta visible en el menú lateral |
+| `README.md`, `docs/TIZEN.md` | nombres de `.wgt` en los ejemplos | Documentación |
+
+`required_version="3.0"` de `config.xml` **no** es la versión de la app, sino la versión mínima de Tizen declarada en el manifiesto.
+
+Para publicar una versión nueva: cambia la versión en `config.xml` y `package.json` (y, si quieres que cuadre, en `js/config.js` y `index.html`), ejecuta `npm run check`, genera y firma el `.wgt` con el **mismo identificador** (`immichtv01.ImmichTV`) y **el mismo certificado de autor**, e instala con `tizen install` **sin desinstalar antes**. Así Tizen reemplaza la app conservando el `localStorage` (dirección del servidor, sesión y preferencias); si desinstalas o cambias de certificado, se borran los datos y hay que volver a conectar la TV.
+
 ## Empaquetar e instalar
 
 Genera un `.wgt` sin firmar (es un ZIP estándar):
@@ -113,7 +135,8 @@ css/app.css             Estilos para TV (1920×1080)
 js/config.js            Ajustes, almacenamiento y utilidades
 js/api.js               Cliente REST de Immich y URLs de medios
 js/focus.js             Navegación por zonas con el mando
-js/keyboard.js          Teclado en pantalla
+js/native-input.js      Entrada nativa del IME de Samsung
+js/keyboard.js          Teclado integrado de respaldo
 js/views.js             Pantallas de conexión, rejillas, álbumes y ajustes
 js/viewer.js            Visor de fotos/vídeos y presentación
 js/app.js               Arranque, sesión, navegación y teclas
