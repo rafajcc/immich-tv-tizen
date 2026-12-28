@@ -978,10 +978,9 @@
     }
 
     if (TV.NativeInput.isOpen()) {
-      if (TV.NativeInput.handleEvent(event)) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      /* Samsung TV: preventDefault() on keydown breaks native <input>/IME typing. */
+      TV.NativeInput.handleEvent(event);
+      event.stopPropagation();
       return;
     }
 

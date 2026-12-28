@@ -553,6 +553,7 @@
 
     function handleKey(code) {
       if (TV.Keyboard.isOpen()) return false;
+      if (TV.NativeInput && TV.NativeInput.isOpen()) return false;
       var current = rows[currentRowIndex()];
       if (code === 38) {
         move(-1);

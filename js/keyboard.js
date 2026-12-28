@@ -263,7 +263,7 @@
 
   function handleEvent(event) {
     if (!state.open) return false;
-    var code = event.keyCode;
+    var code = event.keyCode || event.which || 0;
     var keyName = event.key;
 
     if (code === 37) {
@@ -286,7 +286,11 @@
       activate();
       return true;
     }
-    if (code === 10009 || code === 461 || code === 27) {
+    if (code === 65376) {
+      commit();
+      return true;
+    }
+    if (code === 10009 || code === 461 || code === 27 || code === 65385 || code === 10013) {
       cancel();
       return true;
     }
@@ -294,11 +298,24 @@
       backspace();
       return true;
     }
+
+    /* Samsung's IME sends keyCode 229 ("Process") while composing a character:
+     * never leave those events to the platform or the keyboard stops responding. */
+    if (code === 229 || event.isComposing || keyName === 'Process' || keyName === 'Unidentified' || keyName === 'Dead') {
+      return true;
+    }
+
     if (keyName && keyName.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       insert(keyName);
       return true;
     }
-    return false;
+    /* Older Tizen browsers may omit event.key but still report ASCII keyCode (64 = '@'). */
+    if (!keyName && code >= 32 && code <= 126 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      insert(String.fromCharCode(code));
+      return true;
+    }
+    /* Swallow any other key while the keyboard is open so the TV cannot steal focus. */
+    return true;
   }
 
   function init() {

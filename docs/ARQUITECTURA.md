@@ -78,8 +78,9 @@ Códigos de tecla relevantes:
 - Avance/retroceso: 417 / 412
 - Canal +/−: 427 / 428 (saltar de elemento en el visor)
 - AvPág/RePág: 34 / 33 (equivalente a Canal +/− en el visor)
+- IME de Samsung: Done 65376, Cancel 65385, composición 229
 
-`keydown` se captura en `document`; los códigos usados se `preventDefault()` para que el navegador de la TV no desplace la página.
+`keydown` se captura en `document`; los códigos usados se `preventDefault()` para que el navegador de la TV no desplace la página. Con el `<input>` nativo abierto **no** se llama a `preventDefault()`, porque Samsung lo desaconseja para no romper la escritura del IME.
 
 ## Visor
 

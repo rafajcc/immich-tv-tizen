@@ -133,11 +133,12 @@
       finish(true);
       return true;
     }
-    if (code === 10009 || code === 461 || code === 27 || code === 10013) {
+    if (code === 10009 || code === 461 || code === 27 || code === 10013 || code === 65385) {
       finish(false);
       return true;
     }
-    /* All other keys belong to the TV's IME: never preventDefault them. */
+    /* All other keys (including keyCode 229 from Samsung IME composition)
+     * belong to the TV's IME: never preventDefault them. */
     return false;
   }
 
