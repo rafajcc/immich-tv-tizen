@@ -68,6 +68,8 @@ Para los álbumes se intenta primero `albumIds: [id]` y, si el servidor responde
 
 `focus.js` mantiene dos zonas: `nav` (barra lateral) y `content` (cronología justificada, rejilla de álbumes o lista de ajustes). En la cronología, las filas tienen alturas distintas y se navega por el índice `rows` calculado en `views.js`: ↑ ↓ elige el elemento más cercano en horizontal de la fila siguiente, y ← en el primer elemento entra en la navegación. El foco se refleja con la clase `.focused`, no con el foco nativo del navegador, para controlar el aspecto en la TV.
 
+El desplazamiento vertical del contenido no usa `scrollIntoView` (Chromium 63 ignora sus opciones y coloca el elemento enfocado arriba, haciendo desaparecer filas): `ensureContentVisible` ajusta `scrollTop` solo lo justo para que la fila enfocada quede visible, de modo que las filas ya en pantalla se mantienen hasta que la nueva fila no cabe.
+
 La tecla **Info** (código 457, también 73 en algunos mandos) abre el índice lateral de años, gestionado en `app.js`: ↑ ↓ selecciona año, OK desplaza a la primera foto de ese año y Atrás devuelve el foco a la cronología.
 
 Códigos de tecla relevantes:

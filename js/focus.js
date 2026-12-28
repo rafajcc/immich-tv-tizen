@@ -51,6 +51,29 @@
     }
   }
 
+  /**
+   * Scroll the content area only by the minimum needed to keep the focused
+   * item inside the viewport. Chromium 63 ignores the options object of
+   * scrollIntoView and snaps the element to the top, which made whole rows
+   * disappear whenever the remote moved down one row.
+   */
+  function ensureContentVisible(el) {
+    if (!el || !el.getBoundingClientRect || !contentEl) return;
+    var margin = 24;
+    var viewRect = contentEl.getBoundingClientRect();
+    var rect = el.getBoundingClientRect();
+    var scroll = contentEl.scrollTop;
+    var top = rect.top - viewRect.top + scroll;
+    var bottom = top + rect.height;
+    var viewportBottom = scroll + viewRect.height;
+
+    if (top < scroll + margin) {
+      contentEl.scrollTop = Math.max(0, top - margin);
+    } else if (bottom > viewportBottom - margin) {
+      contentEl.scrollTop = Math.max(0, bottom - viewRect.height + margin);
+    }
+  }
+
   function apply() {
     if (!enabled) return;
     removeFocused();
@@ -61,7 +84,7 @@
     }
     if (items[index]) {
       items[index].classList.add('focused');
-      ensureVisible(items[index]);
+      ensureContentVisible(items[index]);
     }
   }
 
