@@ -130,7 +130,7 @@ tizen run -t <TARGET> -p immichtv01.ImmichTV
 
 `install-permit` solo suele hacer falta la primera vez o si la TV ha cambiado de certificado. Si tu versión de Tizen CLI no acepta `-t`, usa `-s <serial>` con el valor que muestra `sdb devices`.
 
-Para actualizar, genera y firma una versión nueva con el mismo `id` y vuelve a ejecutar `tizen install`: reemplaza la app y conserva la sesión guardada en `localStorage`.
+Para actualizar, genera y firma una versión nueva con el mismo `id` (`immichtv01.ImmichTV`) y **el mismo certificado de autor**, y vuelve a ejecutar `tizen install` **sin desinstalar antes**: Tizen reemplaza la app en el sitio y conserva el `localStorage` (servidor, token de sesión, correo y preferencias). Si desinstalas la app antes o cambias de certificado de autor, los datos se borran y hay que volver a conectar la TV.
 
 Para desinstalar:
 
