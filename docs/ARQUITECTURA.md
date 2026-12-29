@@ -11,7 +11,7 @@ La app es una Tizen Web Application estática: no hay bundler, framework ni mód
 | `js/focus.js` | Sistema de foco para el mando: barra de navegación, rejilla regular, filas justificadas de altura variable, lista y desplazamiento |
 | `js/native-input.js` | Entrada nativa de Samsung (`<input>` enfocado) para usar el IME del televisor |
 | `js/keyboard.js` | Teclado integrado de respaldo para introducir texto con el mando |
-| `js/views.js` | Render de la pantalla de conexión, cronología justificada, álbumes, Explorar, Buscar, ajustes y estados vacíos/error |
+| `js/views.js` | Render de la pantalla de conexión, cronología justificada, álbumes, Explorar, Buscar, ajustes, Acerca de y estados vacíos/error |
 | `js/viewer.js` | Visor a pantalla completa, presentación y controles de vídeo |
 | `js/app.js` | Arranque, restauración de sesión, navegación, paginación, diálogos y enrutado de teclas |
 

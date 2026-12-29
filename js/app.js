@@ -350,6 +350,7 @@
       view === 'settings' ||
       view === 'explore' ||
       view === 'search' ||
+      view === 'about' ||
       (view === 'collection' && state.collection.key) ||
       TIMELINE_VIEWS[view]
     ) {
@@ -1560,6 +1561,20 @@
     state.currentAssets = null;
   }
 
+  function renderAboutView() {
+    var result = TV.views.renderAbout(app);
+    setHeader('Acerca de', 'Créditos y versión de la aplicación');
+    setFooter('OK volver a Fotos · ← menú · Atrás salir');
+    TV.Focus.setContent({
+      items: result.items,
+      columns: 1,
+      mode: 'list',
+      startIndex: 0,
+      onEnter: activateElement
+    });
+    state.currentAssets = null;
+  }
+
   function onGridFocus(index) {
     var total = TV.Focus.getItems().length;
     if (!total || index < total - 8) return;
@@ -1705,6 +1720,8 @@
       setFooter('OK abrir · OK en la barra para buscar · Info años · ← menú · Atrás salir');
     } else if (state.view === 'collection') {
       setFooter('OK abrir · Info años · ← menú · Atrás volver a Explorar');
+    } else if (state.view === 'about') {
+      setFooter('OK volver a Fotos · ← menú · Atrás salir');
     }
   }
 
@@ -1793,6 +1810,11 @@
       TV.Focus.setActiveView('settings');
       renderSettingsView(0);
     }
+
+    if (view === 'about') {
+      TV.Focus.setActiveView('about');
+      renderAboutView();
+    }
   }
 
   function handleBack() {
@@ -1808,7 +1830,11 @@
       navigate('library');
       return;
     }
-    if (state.view === 'settings' || (TIMELINE_VIEWS[state.view] && state.view !== 'library')) {
+    if (
+      state.view === 'settings' ||
+      state.view === 'about' ||
+      (TIMELINE_VIEWS[state.view] && state.view !== 'library')
+    ) {
       navigate('library');
       return;
     }
@@ -2084,6 +2110,7 @@
   app.setKeyboardMode = setKeyboardMode;
   app.toggleKeyboardMode = toggleKeyboardMode;
   app.confirmLogout = confirmLogout;
+  app.goToLibrary = function () { navigate('library'); };
   app.toast = toast;
 
   TV.app = app;

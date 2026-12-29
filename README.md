@@ -13,6 +13,7 @@ Cliente **no oficial** de [Immich](https://immich.app/) para televisores Samsung
 - **Explorar**: personas (con avatar circular), lugares agrupados por ciudad y país, recuerdos y «Añadidas recientemente», con acceso a las fotos de cada persona, lugar o recuerdo.
 - **Buscar**: cuadro de búsqueda con el teclado del televisor para encontrar fotos, vídeos y álbumes mediante la API de Immich (`POST /api/search/metadata`).
 - Vista de cada álbum y de cada colección explorada con la misma cronología justificada y salto por años.
+- Sección **Acerca de** con los créditos (*Rafael Culebras & Vera Technology, 2026*), el logotipo de Vera Technology y la versión de la aplicación.
 - Visor a pantalla completa con fotos en alta calidad (mejora progresiva a tamaño original) y vídeos.
 - Al abrir una foto se queda quieta, como en la web de Immich; OK inicia o pausa la presentación automática (intervalo configurable de 5–60 s).
 - Precarga de las fotos contiguas para cambiar rápido.
@@ -91,20 +92,20 @@ Al editar la dirección del servidor, el correo, la contraseña o la clave API s
 
 ## Versión y actualizaciones
 
-La versión actual es **1.2.2** y su fuente de verdad es `config.xml`:
+La versión actual es **1.2.3** y su fuente de verdad es `config.xml`:
 
 ```xml
-<widget ... version="1.2.2" ...>
+<widget ... version="1.2.3" ...>
 ```
 
-Es el valor que ve Tizen y el que lee `scripts/package.mjs` para nombrar los paquetes (`dist/immich-tv-1.2.2.wgt` y `dist/immich-tv-1.2.2-signed.wgt`). Está repetido en otros ficheros, que conviene mantener sincronizados al subir de versión:
+Es el valor que ve Tizen y el que lee `scripts/package.mjs` para nombrar los paquetes (`dist/immich-tv-1.2.3.wgt` y `dist/immich-tv-1.2.3-signed.wgt`). Está repetido en otros ficheros, que conviene mantener sincronizados al subir de versión:
 
 | Fichero | Valor | Para qué |
 | --- | --- | --- |
-| `config.xml` | `version="1.2.2"` | **Oficial**: manifiesto y nombre del `.wgt` |
-| `package.json` | `"version": "1.2.2"` | `npm run check` comprueba que coincida con `config.xml` |
-| `js/config.js` | `TV.APP_VERSION = '1.2.2'` | Constante interna de la app |
-| `index.html` | `<span class="nav-version">v1.2.2</span>` | Etiqueta corta visible en el menú lateral |
+| `config.xml` | `version="1.2.3"` | **Oficial**: manifiesto y nombre del `.wgt` |
+| `package.json` | `"version": "1.2.3"` | `npm run check` comprueba que coincida con `config.xml` |
+| `js/config.js` | `TV.APP_VERSION = '1.2.3'` | Constante interna de la app |
+| `index.html` | `<span class="nav-version">v1.2.3</span>` | Etiqueta corta visible en el menú lateral |
 | `README.md`, `docs/TIZEN.md` | nombres de `.wgt` en los ejemplos | Documentación |
 
 `required_version="3.0"` de `config.xml` **no** es la versión de la app, sino la versión mínima de Tizen declarada en el manifiesto.
@@ -117,14 +118,14 @@ Genera un `.wgt` sin firmar (es un ZIP estándar):
 
 ```sh
 npm run package
-# dist/immich-tv-1.2.2.wgt
+# dist/immich-tv-1.2.3.wgt
 ```
 
 Para instalarlo en un televisor hay que firmarlo con un certificado que incluya el DUID de ese televisor. Con un perfil ya creado en Tizen Studio:
 
 ```sh
 npm run package -- --sign --profile NOMBRE_DEL_PERFIL
-# dist/immich-tv-1.2.2-signed.wgt
+# dist/immich-tv-1.2.3-signed.wgt
 ```
 
 El script busca Tizen CLI en `~/tizen-studio/tools/ide/bin/tizen`; puedes indicar otra ruta con `TIZEN_CLI` y el perfil con `TIZEN_CERT_PROFILE`. El proceso completo (modo desarrollador, SDB, certificados y `tizen install`) está en [docs/TIZEN.md](docs/TIZEN.md).

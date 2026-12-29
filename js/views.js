@@ -1114,6 +1114,52 @@
     return { items: items, columns: 1, mode: 'list' };
   }
 
+  function renderAbout(app) {
+    var container = document.getElementById('view-body');
+    container.innerHTML = '';
+    var panel = element('div', 'about-panel');
+
+    var logoWrap = element('div', 'about-logo');
+    var logo = document.createElement('img');
+    logo.src = 'assets/vera-technology.png';
+    logo.alt = 'Vera Technology';
+    logoWrap.appendChild(logo);
+    panel.appendChild(logoWrap);
+
+    panel.appendChild(element('h2', 'about-title', 'Immich TV'));
+    panel.appendChild(
+      element('p', 'about-lead', 'Cliente no oficial de Immich para televisores Samsung Tizen.')
+    );
+    panel.appendChild(
+      element('p', 'about-credit', 'Creado por Rafael Culebras & Vera Technology en 2026.')
+    );
+
+    var meta = element('div', 'about-meta');
+    meta.appendChild(element('span', 'about-meta-item', 'Versión ' + TV.APP_VERSION));
+    meta.appendChild(element('span', 'about-meta-item', 'Solo lectura'));
+    meta.appendChild(element('span', 'about-meta-item', 'github.com/rafajcc/immich-tv-tizen'));
+    panel.appendChild(meta);
+
+    panel.appendChild(
+      element(
+        'p',
+        'about-note',
+        'Esta aplicación no está afiliada ni respaldada por Immich, FUTO ni Samsung. No sube, edita ni borra fotos ni vídeos de tu servidor.'
+      )
+    );
+
+    var backButton = element('button', 'about-button', 'Volver a Fotos');
+    backButton.type = 'button';
+    backButton.tabIndex = -1;
+    activateOnClick(backButton, function () {
+      app.goToLibrary();
+    });
+    panel.appendChild(backButton);
+    container.appendChild(panel);
+
+    return { items: [backButton], columns: 1, mode: 'list' };
+  }
+
   TV.views = {
     renderSetup: renderSetup,
     renderGrid: renderGrid,
@@ -1123,6 +1169,7 @@
     renderSkeleton: renderSkeleton,
     renderMessage: renderMessage,
     renderSettings: renderSettings,
+    renderAbout: renderAbout,
     columnsFor: columnsFor
   };
 })(window);
