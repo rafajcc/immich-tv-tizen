@@ -45,6 +45,25 @@
     },
     albums: { items: null, loading: false, promise: null },
     album: emptyAlbum(),
+    explore: {
+      people: emptyExploreCache(),
+      places: emptyExploreCache(),
+      memories: emptyExploreCache(),
+      recent: emptyExploreCache()
+    },
+    search: {
+      query: '',
+      albums: [],
+      assets: [],
+      page: 0,
+      loading: false,
+      done: false,
+      promise: null,
+      error: '',
+      fallback: false,
+      token: 0
+    },
+    collection: emptyCollection(),
     currentAssets: null,
     yearFocus: false,
     yearIndex: 0,
@@ -75,7 +94,28 @@
       loading: false,
       done: false,
       promise: null,
-      searchMode: ''
+      searchMode: '',
+      parent: 'albums'
+    };
+  }
+
+  function emptyExploreCache() {
+    return { items: null, loading: false, promise: null, error: '' };
+  }
+
+  function emptyCollection() {
+    return {
+      kind: '',
+      key: '',
+      title: '',
+      subtitle: '',
+      parent: 'explore',
+      items: [],
+      page: 0,
+      loading: false,
+      done: false,
+      promise: null,
+      fetch: null
     };
   }
 
@@ -87,6 +127,24 @@
     };
     state.albums = { items: null, loading: false, promise: null };
     state.album = emptyAlbum();
+    state.explore = {
+      people: emptyExploreCache(),
+      places: emptyExploreCache(),
+      memories: emptyExploreCache(),
+      recent: emptyExploreCache()
+    };
+    state.search = {
+      query: '',
+      albums: [],
+      assets: [],
+      page: 0,
+      loading: false,
+      done: false,
+      promise: null,
+      error: '',
+      fallback: false
+    };
+    state.collection = emptyCollection();
     state.currentAssets = null;
     closeYearRail(false);
   }
@@ -287,7 +345,14 @@
     var view = state.view;
     if (view === 'album' && state.album.id) {
       navigate('album', { albumId: state.album.id, albumName: state.album.name, refresh: true });
-    } else if (view === 'albums' || view === 'settings' || TIMELINE_VIEWS[view]) {
+    } else if (
+      view === 'albums' ||
+      view === 'settings' ||
+      view === 'explore' ||
+      view === 'search' ||
+      (view === 'collection' && state.collection.key) ||
+      TIMELINE_VIEWS[view]
+    ) {
       navigate(view);
     } else {
       navigate('library');
@@ -797,6 +862,690 @@
     setHeader(album.name || 'Álbum', count ? TV.formatNumber(count) + (album.done ? ' elementos' : '+ elementos') : 'Álbum de Immich');
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Explore: personas, lugares, recuerdos, añadidas recientemente       */
+  /* ------------------------------------------------------------------ */
+
+  function normalizeText(value) {
+    return String(value || '')
+      .toLowerCase()
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  }
+
+  function itemCountText(count) {
+    return TV.formatNumber(count) + (count === 1 ? ' elemento' : ' elementos');
+  }
+
+  function normalizeAssetList(list) {
+    var out = [];
+    var i;
+    for (i = 0; i < (list || []).length; i++) {
+      var entry = list[i];
+      if (!entry) continue;
+      if (!entry.id && entry.asset && entry.asset.id) entry = entry.asset;
+      if (entry.id) out.push(entry);
+    }
+    return out;
+  }
+
+  function personCards(people) {
+    var cards = [];
+    var i;
+    for (i = 0; i < people.length; i++) {
+      var p = people[i];
+      if (!p || p.isHidden || !p.id) continue;
+      var named = !!String(p.name || '').trim();
+      var count = Number(p.assetCount || p.assetsCount || 0) || 0;
+      cards.push({
+        id: p.id,
+        title: named ? String(p.name).trim() : 'Persona sin nombre',
+        subtitle: count ? itemCountText(count) : 'Sin elementos',
+        coverUrl: state.api.personThumbnailUrl(p.id),
+        named: named
+      });
+    }
+    cards.sort(function (a, b) {
+      if (a.named !== b.named) return a.named ? -1 : 1;
+      return normalizeText(a.title) < normalizeText(b.title) ? -1 : 1;
+    });
+    return cards;
+  }
+
+  function placeCards(markers) {
+    var groups = {};
+    var order = [];
+    var i;
+    for (i = 0; i < markers.length; i++) {
+      var m = markers[i] || {};
+      var city = String(m.city || '').trim();
+      var country = String(m.country || '').trim();
+      if (!city && !country) continue;
+      var key = normalizeText(city) + '|' + normalizeText(country);
+      if (!groups[key]) {
+        groups[key] = {
+          city: city,
+          country: country,
+          title: city ? (country ? city + ', ' + country : city) : country,
+          count: 0,
+          coverAssetId: m.id || m.assetId || ''
+        };
+        order.push(key);
+      }
+      groups[key].count += 1;
+      if (!groups[key].coverAssetId && (m.id || m.assetId)) {
+        groups[key].coverAssetId = m.id || m.assetId;
+      }
+    }
+    var cards = [];
+    for (i = 0; i < order.length; i++) {
+      var place = groups[order[i]];
+      cards.push({
+        id: order[i],
+        title: place.title,
+        subtitle: itemCountText(place.count),
+        coverAssetId: place.coverAssetId,
+        city: place.city,
+        country: place.country
+      });
+    }
+    cards.sort(function (a, b) {
+      return b.count - a.count || (normalizeText(a.title) < normalizeText(b.title) ? -1 : 1);
+    });
+    return cards;
+  }
+
+  function memoryCards(memories) {
+    var cards = [];
+    var i;
+    for (i = 0; i < memories.length; i++) {
+      var m = memories[i];
+      if (!m || m.showOnMemories === false) continue;
+      var assets = normalizeAssetList(m.assets || m.memoryAssets);
+      var start = TV.formatDate(m.startDate);
+      var end = TV.formatDate(m.endDate);
+      var span = start && end && start !== end ? start + ' – ' + end : start || end || String(m.description || '');
+      var count = Number(m.assetCount || assets.length || 0) || 0;
+      var coverId = m.coverAssetId || (assets[0] && assets[0].id) || m.thumbnailAssetId || m.assetId || '';
+      cards.push({
+        id: m.id || 'memoria-' + i,
+        title: String(m.name || '').trim() || 'Recuerdo',
+        subtitle: span + (count ? (span ? ' · ' : '') + itemCountText(count) : ''),
+        coverAssetId: coverId,
+        assets: assets
+      });
+    }
+    return cards;
+  }
+
+  function recentCards(assets) {
+    if (!assets.length) return [];
+    return [
+      {
+        id: 'recent',
+        title: 'Añadidas recientemente',
+        subtitle: itemCountText(assets.length) + ' · abrir cronología completa',
+        coverAssetId: assets[0].id
+      }
+    ];
+  }
+
+  function filterPlaceAssets(items, place) {
+    if (!place.city && !place.country) return items;
+    var hasExif = false;
+    var i;
+    for (i = 0; i < items.length; i++) {
+      var info = items[i] && items[i].exifInfo;
+      if (info && (info.city || info.country)) {
+        hasExif = true;
+        break;
+      }
+    }
+    if (!hasExif) return items;
+    var out = [];
+    for (i = 0; i < items.length; i++) {
+      var exif = (items[i] && items[i].exifInfo) || {};
+      var cityOk = !place.city || (exif.city && normalizeText(exif.city) === normalizeText(place.city));
+      var countryOk = !place.country || (exif.country && normalizeText(exif.country) === normalizeText(place.country));
+      if (cityOk && countryOk) out.push(items[i]);
+    }
+    return out;
+  }
+
+  function loadExploreSection(key, fetcher, transform, reset) {
+    var cache = state.explore[key];
+    if (cache.loading) return cache.promise || Promise.resolve(0);
+    if (cache.items && !reset) return Promise.resolve(0);
+
+    cache.loading = true;
+    cache.error = '';
+    cache.promise = fetcher()
+      .then(function (raw) {
+        cache.loading = false;
+        cache.promise = null;
+        cache.items = transform(raw);
+        if (state.view === 'explore') renderExploreView();
+        return cache.items.length;
+      })
+      .catch(function (error) {
+        cache.loading = false;
+        cache.promise = null;
+        if (state.view !== 'explore') return 0;
+        if (error && (error.status === 401 || error.code === 'unauthorized')) {
+          handleApiError(error, 'explorar');
+          return 0;
+        }
+        cache.error =
+          error && (error.status === 404 || error.status === 400)
+            ? 'Esta sección no está disponible en tu versión de Immich.'
+            : (error && error.message) || 'No se pudo cargar esta sección.';
+        renderExploreView();
+        return 0;
+      });
+    return cache.promise;
+  }
+
+  function loadExplore(reset) {
+    TV.Focus.setActiveView('explore');
+    setHeader('Explorar', 'Personas, lugares, recuerdos y añadidas recientemente');
+    setFooter('OK abrir · OK en la barra para buscar · ← menú · Atrás salir');
+    if (reset) {
+      state.explore = {
+        people: emptyExploreCache(),
+        places: emptyExploreCache(),
+        memories: emptyExploreCache(),
+        recent: emptyExploreCache()
+      };
+      TV.views.renderSkeleton(body(), 8, 'albums');
+      TV.Focus.setContent({ items: [], columns: 1 });
+    } else if (!state.explore.people.items && !state.explore.places.items) {
+      TV.views.renderSkeleton(body(), 8, 'albums');
+      TV.Focus.setContent({ items: [], columns: 1 });
+    } else {
+      renderExploreView();
+    }
+
+    return Promise.all([
+      loadExploreSection('people', function () { return state.api.people(); }, personCards, reset),
+      loadExploreSection('places', function () { return state.api.mapAssets(); }, placeCards, reset),
+      loadExploreSection('memories', function () { return state.api.memories(); }, memoryCards, reset),
+      loadExploreSection('recent', function () { return state.api.timelinePage(1, 24); }, function (r) {
+        return recentCards(r.items || []);
+      }, reset)
+    ]);
+  }
+
+  function buildExploreSection(id, title, key, emptyText) {
+    var cache = state.explore[key];
+    var section = { id: id, title: title, cards: [], emptyText: emptyText };
+    if (cache.loading && !cache.items) {
+      section.note = 'Cargando…';
+    } else if (cache.error && !cache.items) {
+      section.note = cache.error;
+    } else {
+      section.cards = cache.items || [];
+      section.subtitle = section.cards.length ? TV.formatNumber(section.cards.length) : '';
+    }
+    return section;
+  }
+
+  function renderExploreView(focusIndex) {
+    var keep = typeof focusIndex === 'number'
+      ? focusIndex
+      : (state.view === 'explore' ? TV.Focus.currentIndex() : 0);
+    var keepScroll = state.view === 'explore' ? body().scrollTop : 0;
+    var peopleSection = buildExploreSection(
+      'people',
+      'Personas',
+      'people',
+      'Aún no hay personas identificadas en Immich.'
+    );
+    peopleSection.variant = 'person-tile';
+    var sections = [
+      peopleSection,
+      buildExploreSection('places', 'Lugares', 'places', 'No se encontraron fotos con ubicación.'),
+      buildExploreSection('memories', 'Recuerdos', 'memories', 'Todavía no hay recuerdos en Immich.'),
+      buildExploreSection('recent', 'Añadidas recientemente', 'recent', 'Tu biblioteca está vacía.')
+    ];
+
+    var result = TV.views.renderExplore(app, body(), sections, {
+      query: '',
+      onEditQuery: function () {
+        promptSearch('');
+      },
+      onOpen: openExploreItem
+    });
+    state.yearButtons = [];
+    state.yearJumps = [];
+    TV.Focus.setContent({
+      items: result.items,
+      rows: result.rows,
+      columns: result.columns,
+      startIndex: keep,
+      resetScroll: false,
+      onEnter: activateElement
+    });
+    body().scrollTop = keepScroll;
+    setHeader('Explorar', 'Personas, lugares, recuerdos y añadidas recientemente');
+    setFooter('OK abrir · OK en la barra para buscar · ← menú · Atrás salir');
+    state.currentAssets = null;
+  }
+
+  function openExploreItem(sectionId, index) {
+    var cache = state.explore[sectionId];
+    var entry = cache && cache.items && cache.items[index];
+    if (!entry) return;
+    if (sectionId === 'people') {
+      openCollection({
+        kind: 'person',
+        key: 'person-' + entry.id,
+        title: entry.title,
+        subtitle: 'Fotos de esta persona',
+        fetch: function (page, size) {
+          return state.api.personAssetsPage(entry.id, page, size);
+        }
+      });
+    } else if (sectionId === 'places') {
+      openCollection({
+        kind: 'place',
+        key: 'place-' + entry.id,
+        title: entry.title,
+        subtitle: 'Fotos de este lugar',
+        fetch: function (page, size) {
+          return state.api
+            .placeAssetsPage(entry, page, size)
+            .then(function (result) {
+              return { items: filterPlaceAssets(result.items || [], entry) };
+            })
+            .catch(function (error) {
+              if (error && (error.status === 400 || error.status === 422)) {
+                return state.api.queryAssetsPage(entry.city || entry.country, page, size);
+              }
+              throw error;
+            });
+        }
+      });
+    } else if (sectionId === 'memories') {
+      var inlineAssets = entry.assets || [];
+      openCollection({
+        kind: 'memory',
+        key: 'memory-' + entry.id,
+        title: entry.title,
+        subtitle: entry.subtitle || 'Recuerdo',
+        fetch: function () {
+          if (inlineAssets.length) return Promise.resolve({ items: inlineAssets, done: true });
+          return state.api.memory(entry.id).then(function (detail) {
+            var assets = normalizeAssetList((detail && (detail.assets || detail.memoryAssets)) || []);
+            return { items: assets, done: true };
+          });
+        }
+      });
+    } else if (sectionId === 'recent') {
+      openCollection({
+        kind: 'recent',
+        key: 'recent',
+        title: 'Añadidas recientemente',
+        subtitle: 'Cronología completa de tu biblioteca',
+        fetch: function (page, size) {
+          return state.api.timelinePage(page, size);
+        }
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Search: photos, videos and albums                                   */
+  /* ------------------------------------------------------------------ */
+
+  function promptSearch(initial) {
+    var value = typeof initial === 'string' ? initial : '';
+    if (state.prefs.keyboardMode === 'native') {
+      TV.NativeInput.open({
+        title: 'Buscar en Immich',
+        value: value,
+        placeholder: 'Fotos, vídeos, álbumes…',
+        maxLength: 120,
+        onDone: function (text) {
+          runSearch(String(text || '').trim());
+        }
+      });
+    } else {
+      TV.Keyboard.open({
+        title: 'Buscar en Immich',
+        value: value,
+        maxLength: 120,
+        onDone: function (text) {
+          runSearch(String(text || '').trim());
+        }
+      });
+    }
+  }
+
+  function runSearch(query) {
+    state.search = {
+      query: query || '',
+      albums: [],
+      assets: [],
+      page: 0,
+      loading: false,
+      done: false,
+      promise: null,
+      error: '',
+      fallback: false
+    };
+    navigate('search');
+    return loadSearch(true);
+  }
+
+  function matchingAlbums(query) {
+    var albums = state.albums.items || [];
+    var needle = normalizeText(query);
+    var out = [];
+    var i;
+    for (i = 0; i < albums.length; i++) {
+      if (normalizeText(albums[i].albumName).indexOf(needle) !== -1) out.push(albums[i]);
+    }
+    return out;
+  }
+
+  function loadAlbumsForSearch() {
+    if (state.albums.items) return Promise.resolve(state.albums.items);
+    return state.api
+      .albums()
+      .then(function (list) {
+        state.albums.items = list;
+        return list;
+      })
+      .catch(function () {
+        return [];
+      });
+  }
+
+  function filterAssetsByQuery(assets, query) {
+    var needle = normalizeText(query);
+    var out = [];
+    var i;
+    for (i = 0; i < assets.length; i++) {
+      var a = assets[i];
+      var exif = a.exifInfo || {};
+      var haystack = normalizeText(
+        [a.originalFileName, a.filename, exif.city, exif.country, exif.description, exif.model, TV.assetDate(a)].join(' ')
+      );
+      if (haystack.indexOf(needle) !== -1) out.push(a);
+    }
+    return out;
+  }
+
+  function fallbackSearch(query, size) {
+    var s = state.search;
+    if (s.fallbackPromise) return s.fallbackPromise;
+    var collected = [];
+    var page = 1;
+    var maxPages = 10;
+
+    function next() {
+      return state.api.timelinePage(page, size).then(function (result) {
+        collected = collected.concat(filterAssetsByQuery(result.items || [], query));
+        page += 1;
+        if (
+          result.done === true || (result.items || []).length < size ||
+          result.nextPage === null || page > maxPages
+        ) {
+          return { items: collected.slice(0, size), remaining: collected.slice(size), done: true };
+        }
+        return next();
+      });
+    }
+
+    s.fallbackPromise = next().then(function (result) {
+      s.fallbackItems = result.remaining;
+      return { items: result.items, done: true };
+    });
+    return s.fallbackPromise;
+  }
+
+  function fetchSearchPage(query, page, size) {
+    var s = state.search;
+    if (s.fallback) {
+      if (page === 1) {
+        s.fallbackPromise = null;
+        return fallbackSearch(query, size);
+      }
+      var rest = s.fallbackItems || [];
+      var batch = rest.slice(0, size);
+      s.fallbackItems = rest.slice(size);
+      return Promise.resolve({ items: batch, done: true });
+    }
+    return state.api.queryAssetsPage(query, page, size).catch(function (error) {
+      if (error && (error.status === 400 || error.status === 404 || error.status === 422)) {
+        s.fallback = true;
+        s.fallbackPromise = null;
+        s.fallbackItems = [];
+        return fetchSearchPage(query, page, size);
+      }
+      throw error;
+    });
+  }
+
+  function loadSearch(reset) {
+    var s = state.search;
+    if (!s.query) return Promise.resolve(0);
+    if (s.loading && !reset) return s.promise || Promise.resolve(0);
+    if (!reset && s.done) return Promise.resolve(0);
+
+    if (reset) {
+      s.albums = [];
+      s.assets = [];
+      s.page = 0;
+      s.done = false;
+      s.error = '';
+      s.fallback = false;
+    }
+    var token = (s.token || 0) + 1;
+    s.token = token;
+    s.loading = true;
+    s.promise = Promise.all([
+      reset ? loadAlbumsForSearch() : Promise.resolve(state.albums.items || []),
+      fetchSearchPage(s.query, s.page + 1, PAGE_SIZE)
+    ])
+      .then(function (results) {
+        if (state.view !== 'search' || state.search.query !== s.query || s.token !== token) {
+          if (s.token === token) {
+            s.loading = false;
+            s.promise = null;
+          }
+          return 0;
+        }
+        s.albums = matchingAlbums(s.query);
+        var added = addUnique(s.assets, results[1].items || []);
+        s.page += 1;
+        s.done = results[1].done === true || (results[1].items || []).length < PAGE_SIZE;
+        s.loading = false;
+        s.promise = null;
+        renderSearchView();
+        return added;
+      })
+      .catch(function (error) {
+        if (s.token === token) {
+          s.loading = false;
+          s.promise = null;
+        }
+        if (state.view !== 'search' || state.search.query !== s.query || s.token !== token) return 0;
+        if (handleApiError(error, 'la búsqueda')) return 0;
+        s.error = (error && error.message) || 'No se pudo buscar en Immich.';
+        renderSearchView();
+        return 0;
+      });
+    return s.promise;
+  }
+
+  function renderSearchView() {
+    var s = state.search;
+    var keep = state.view === 'search' ? TV.Focus.currentIndex() : 0;
+    var keepScroll = state.view === 'search' ? body().scrollTop : 0;
+    var focusedTile = TV.Focus.getItems()[keep];
+    var keepAssetIndex = focusedTile && typeof focusedTile.__index === 'number' ? focusedTile.__index : 0;
+    var timelineStart = 0;
+
+    if (s.error) {
+      var err = renderLoadError(body(), { message: s.error }, function () {
+        s.error = '';
+        loadSearch(true);
+      });
+      state.yearButtons = [];
+      state.yearJumps = [];
+      TV.Focus.setContent({ items: err.items, columns: 1, startIndex: 0, onEnter: activateElement });
+      setHeader('Buscar', s.query || 'Fotos, vídeos y álbumes');
+      return;
+    }
+
+    var result = TV.views.renderSearch(app, body(), {
+      query: s.query,
+      albums: s.albums,
+      assets: s.assets,
+      assetCount: s.assets.length,
+      onEditQuery: function () {
+        promptSearch(s.query);
+      },
+      onOpen: openViewerAt,
+      onOpenAlbum: openSearchAlbumAt,
+      onYearJump: function (assetIndex) {
+        TV.Focus.focusContent(timelineStart + assetIndex);
+      }
+    });
+    timelineStart = result.timelineStart;
+    state.yearButtons = result.rail
+      ? Array.prototype.slice.call(result.rail.querySelectorAll('.year-button'))
+      : [];
+    state.yearJumps = result.jumpYears || [];
+    var startIndex = keep;
+    if (state.view !== 'search' || (focusedTile && focusedTile.classList.contains('search-bar'))) {
+      startIndex = 0;
+    } else if (focusedTile && timelineStart > 0) {
+      var idx = -1;
+      for (var i = 0; i < result.items.length; i++) {
+        if (result.items[i].__index === keepAssetIndex && i >= timelineStart) {
+          idx = i;
+          break;
+        }
+      }
+      if (idx !== -1) startIndex = idx;
+    }
+    TV.Focus.setContent({
+      items: result.items,
+      rows: result.rows,
+      columns: result.columns,
+      startIndex: startIndex,
+      resetScroll: false,
+      onEnter: activateElement,
+      onFocus: onSearchFocus
+    });
+    body().scrollTop = keepScroll;
+    state.currentAssets = s.assets;
+    setHeader('Buscar', s.query ? 'Resultados para «' + s.query + '»' : 'Fotos, vídeos y álbumes');
+    setFooter('OK abrir · OK en la barra para buscar · Info años · ← menú · Atrás salir');
+  }
+
+  function onSearchFocus(index) {
+    var s = state.search;
+    var items = TV.Focus.getItems();
+    if (!items.length || s.loading || s.done || s.assets.length < PAGE_SIZE) return;
+    if (index < items.length - 8) return;
+    loadSearch(false);
+  }
+
+  function openSearchAlbumAt(index) {
+    var album = state.search.albums[index];
+    if (!album) return;
+    navigate('album', { albumId: album.id, albumName: album.albumName, returnTo: 'search' });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Collection view: assets of a person, place, memory or recent photos  */
+  /* ------------------------------------------------------------------ */
+
+  function openCollection(options) {
+    state.collection = emptyCollection();
+    state.collection.kind = options.kind;
+    state.collection.key = options.key;
+    state.collection.title = options.title;
+    state.collection.subtitle = options.subtitle || '';
+    state.collection.fetch = options.fetch;
+    navigate('collection');
+  }
+
+  function loadCollection(reset) {
+    var col = state.collection;
+    if (col.loading) return col.promise || Promise.resolve(0);
+    if (!reset && col.done) return Promise.resolve(0);
+    if (!col.fetch) return Promise.resolve(0);
+
+    if (reset) {
+      col.items = [];
+      col.page = 0;
+      col.done = false;
+    }
+    var key = col.key;
+    col.loading = true;
+    col.promise = col.fetch(col.page + 1, PAGE_SIZE)
+      .then(function (result) {
+        if (state.view !== 'collection' || state.collection.key !== key) {
+          col.loading = false;
+          col.promise = null;
+          return 0;
+        }
+        var added = addUnique(col.items, normalizeAssetList(result.items || []));
+        col.page += 1;
+        col.done = result.done === true || (result.items || []).length < PAGE_SIZE;
+        col.loading = false;
+        col.promise = null;
+        renderCollectionView();
+        return added;
+      })
+      .catch(function (error) {
+        col.loading = false;
+        col.promise = null;
+        if (state.view !== 'collection' || state.collection.key !== key) return 0;
+        if (handleApiError(error, col.title.toLowerCase())) return 0;
+        if (!col.items.length) {
+          var errView = renderLoadError(body(), error, function () {
+            loadCollection(true);
+          });
+          state.yearButtons = [];
+          state.yearJumps = [];
+          TV.Focus.setContent({ items: errView.items, columns: 1, onEnter: activateElement });
+          setHeader(col.title, 'No se pudo cargar');
+        } else {
+          toast('No se pudieron cargar más elementos.', 'error');
+        }
+        return 0;
+      });
+    return col.promise;
+  }
+
+  function renderCollectionView() {
+    var col = state.collection;
+    if (!col.items.length) {
+      var empty = TV.views.renderMessage(body(), {
+        title: 'Sin elementos',
+        text: 'No hay fotos ni vídeos en esta sección.',
+        actionLabel: 'Actualizar',
+        onAction: function () {
+          loadCollection(true);
+        },
+        icon: ''
+      });
+      state.yearButtons = [];
+      state.yearJumps = [];
+      TV.Focus.setContent({ items: empty.items, columns: 1, onEnter: activateElement });
+      setHeader(col.title, col.subtitle);
+      return;
+    }
+    renderTimelineGrid(col.items, 'collection-' + col.key);
+    state.currentAssets = col.items;
+    setHeader(col.title, TV.formatNumber(col.items.length) + (col.done ? ' elementos' : '+ elementos'));
+  }
+
   function renderSettingsView(startIndex) {
     var result = TV.views.renderSettings(app);
     setHeader('Ajustes', 'Conexión y reproducción');
@@ -816,6 +1565,8 @@
     if (!total || index < total - 8) return;
     if (TIMELINE_VIEWS[state.view]) loadTimeline(state.view, false);
     else if (state.view === 'album') loadAlbum(false);
+    else if (state.view === 'collection') loadCollection(false);
+    else if (state.view === 'search') loadSearch(false);
   }
 
   function loadMoreForViewer() {
@@ -826,6 +1577,16 @@
     }
     if (state.view === 'album') {
       return loadAlbum(false).then(function (added) {
+        return added > 0;
+      });
+    }
+    if (state.view === 'collection') {
+      return loadCollection(false).then(function (added) {
+        return added > 0;
+      });
+    }
+    if (state.view === 'search') {
+      return loadSearch(false).then(function (added) {
         return added > 0;
       });
     }
@@ -934,7 +1695,16 @@
     if (TIMELINE_VIEWS[state.view]) {
       setFooter('OK abrir · ← menú · Info años · Atrás salir');
     } else if (state.view === 'album') {
-      setFooter('OK abrir · Info años · Atrás volver a álbumes');
+      setFooter(
+        'OK abrir · Info años · Atrás volver a ' +
+          (state.album.parent === 'search' ? 'la búsqueda' : 'álbumes')
+      );
+    } else if (state.view === 'explore') {
+      setFooter('OK abrir · OK en la barra para buscar · ← menú · Atrás salir');
+    } else if (state.view === 'search') {
+      setFooter('OK abrir · OK en la barra para buscar · Info años · ← menú · Atrás salir');
+    } else if (state.view === 'collection') {
+      setFooter('OK abrir · Info años · ← menú · Atrás volver a Explorar');
     }
   }
 
@@ -987,12 +1757,35 @@
       state.album = emptyAlbum();
       state.album.id = albumId;
       state.album.name = albumName;
+      state.album.parent = options.returnTo === 'search' ? 'search' : 'albums';
       TV.Focus.setActiveView('albums');
       updateFooterForView();
       setHeader(albumName || 'Álbum', 'Cargando…');
       TV.views.renderSkeleton(body(), 15, 'assets');
       TV.Focus.setContent({ items: [], columns: 1 });
       loadAlbum(true);
+      return;
+    }
+
+    if (view === 'explore') {
+      loadExplore(!!options.refresh);
+      return;
+    }
+
+    if (view === 'search') {
+      TV.Focus.setActiveView('search');
+      renderSearchView();
+      return;
+    }
+
+    if (view === 'collection') {
+      var col = state.collection;
+      TV.Focus.setActiveView('explore');
+      setHeader(col.title, 'Cargando…');
+      setFooter('OK abrir · Info años · ← menú · Atrás volver a Explorar');
+      TV.views.renderSkeleton(body(), 15, 'assets');
+      TV.Focus.setContent({ items: [], columns: 1 });
+      loadCollection(true);
       return;
     }
 
@@ -1004,10 +1797,22 @@
 
   function handleBack() {
     if (state.view === 'album') {
-      navigate('albums');
+      navigate(state.album.parent || 'albums');
+      return;
+    }
+    if (state.view === 'collection') {
+      navigate(state.collection.parent || 'explore');
+      return;
+    }
+    if (state.view === 'search') {
+      navigate('library');
       return;
     }
     if (state.view === 'settings' || (TIMELINE_VIEWS[state.view] && state.view !== 'library')) {
+      navigate('library');
+      return;
+    }
+    if (state.view === 'explore') {
       navigate('library');
       return;
     }
@@ -1136,7 +1941,12 @@
     }
 
     if ((code === 457 || code === 73) && !byId('screen-main').hidden && state.yearButtons.length) {
-      if (TIMELINE_VIEWS[state.view] || state.view === 'album') {
+      if (
+        TIMELINE_VIEWS[state.view] ||
+        state.view === 'album' ||
+        state.view === 'collection' ||
+        state.view === 'search'
+      ) {
         openYearRail();
         event.preventDefault();
         event.stopPropagation();
@@ -1227,6 +2037,12 @@
           renderTimelineView(false);
         } else if (state.view === 'album' && state.album.items.length) {
           renderAlbumView();
+        } else if (state.view === 'explore' && (state.explore.people.items || state.explore.places.items)) {
+          renderExploreView();
+        } else if (state.view === 'search') {
+          renderSearchView();
+        } else if (state.view === 'collection' && state.collection.items.length) {
+          renderCollectionView();
         }
       }, 220);
     });

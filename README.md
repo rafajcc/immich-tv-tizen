@@ -10,7 +10,9 @@ Cliente **no oficial** de [Immich](https://immich.app/) para televisores Samsung
 - Teclado nativo del televisor para escribir la dirección del servidor y las credenciales (con teclado integrado de respaldo).
 - Cronología paginada inspirada en la web de Immich: filas justificadas que conservan la proporción de cada foto, separadores de día y de mes, e índice lateral de años con salto rápido; miniaturas que se refinan a vista previa nítida.
 - Secciones **Fotos**, **Favoritos**, **Vídeos** y **Álbumes**, con tarjetas de álbum cuadradas y portada nítida, igual que en la web.
-- Vista de cada álbum con la misma cronología justificada y salto por años.
+- **Explorar**: personas (con avatar circular), lugares agrupados por ciudad y país, recuerdos y «Añadidas recientemente», con acceso a las fotos de cada persona, lugar o recuerdo.
+- **Buscar**: cuadro de búsqueda con el teclado del televisor para encontrar fotos, vídeos y álbumes mediante la API de Immich (`POST /api/search/metadata`).
+- Vista de cada álbum y de cada colección explorada con la misma cronología justificada y salto por años.
 - Visor a pantalla completa con fotos en alta calidad (mejora progresiva a tamaño original) y vídeos.
 - Al abrir una foto se queda quieta, como en la web de Immich; OK inicia o pausa la presentación automática (intervalo configurable de 5–60 s).
 - Precarga de las fotos contiguas para cambiar rápido.
@@ -26,7 +28,7 @@ Cliente **no oficial** de [Immich](https://immich.app/) para televisores Samsung
 - **CORS habilitado en el servidor Immich** (o un proxy inverso que lo añada). Immich solo activa CORS en desarrollo; sin esto, el televisor no podrá leer la API. Consulta [docs/CORS.md](docs/CORS.md).
 - Para instalar la app: Tizen Studio con las extensiones de TV y un perfil de certificado, o una herramienta comunitaria como Apps2Samsung. Consulta [docs/TIZEN.md](docs/TIZEN.md).
 
-El cliente usa la API pública de Immich y evita depender de una versión concreta: la cronología usa `POST /api/search/metadata` con los campos `page`/`size` (compatibles con servidores antiguos y todavía aceptados por los actuales) y los álbumes prueban primero `albumIds` y después `albumId`.
+El cliente usa la API pública de Immich y evita depender de una versión concreta: la cronología y la búsqueda usan `POST /api/search/metadata` con los campos `page`/`size` (compatibles con servidores antiguos y todavía aceptados por los actuales), los álbumes prueban primero `albumIds` y después `albumId`, y Explorar consulta `GET /api/people`, `GET /api/map/assets` y `GET /api/memories` (si alguna sección no existe en tu versión de Immich, se indica en pantalla sin afectar a las demás).
 
 ## Inicio rápido en el ordenador
 
@@ -64,6 +66,9 @@ Si prefieres una clave API, créala en **Immich → Ajustes → Claves API**. El
 | `asset.view` | Miniaturas, vistas previas y reproducción de vídeo |
 | `asset.download` | Imagen a tamaño original en el visor (opcional: sin él se usa la vista previa) |
 | `album.read` | Lista y detalle de álbumes |
+| `person.read` | Sección Personas (`GET /api/people`) |
+| `map.read` | Sección Lugares (`GET /api/map/assets`) |
+| `memory.read` | Sección Recuerdos (`GET /api/memories`) |
 | `user.read` | Comprobar la sesión con `GET /api/users/me` |
 
 Una clave con menos permisos conecta igualmente, pero las secciones que falten mostrarán un error de permisos. La sesión por correo y contraseña no necesita configurar permisos.
@@ -74,6 +79,7 @@ Una clave con menos permisos conecta igualmente, pero las secciones que falten m
 | --- | --- |
 | Navegación | Flechas para moverse, OK para entrar, Atrás para volver |
 | Cronología | Flechas se mueven entre filas de distinta altura, OK abre el visor; ← en la primera columna abre el menú; **Info** abre el índice de años (↑ ↓ elegir año, OK saltar, Atrás volver) |
+| Explorar y Buscar | Flechas recorren las tarjetas y la barra de búsqueda; **OK** en la barra abre el teclado del televisor para escribir la consulta; OK en una tarjeta abre sus fotos, álbum o colección; Atrás vuelve |
 | Visor de fotos | ← → cambia de foto (como en la web), OK inicia/pausa la presentación, Atrás vuelve a la cuadrícula |
 | Visor de vídeo | ← → ±10 s, ↑ ↓ ±60 s, OK pausa, CH+ / CH− (o AvPág/RePág) salta de elemento, Atrás sale |
 | Ajustes | OK cambia el intervalo, el inicio automático o el tipo de teclado; Atrás vuelve |
@@ -85,20 +91,20 @@ Al editar la dirección del servidor, el correo, la contraseña o la clave API s
 
 ## Versión y actualizaciones
 
-La versión actual es **1.2.1** y su fuente de verdad es `config.xml`:
+La versión actual es **1.2.2** y su fuente de verdad es `config.xml`:
 
 ```xml
-<widget ... version="1.2.1" ...>
+<widget ... version="1.2.2" ...>
 ```
 
-Es el valor que ve Tizen y el que lee `scripts/package.mjs` para nombrar los paquetes (`dist/immich-tv-1.2.1.wgt` y `dist/immich-tv-1.2.1-signed.wgt`). Está repetido en otros ficheros, que conviene mantener sincronizados al subir de versión:
+Es el valor que ve Tizen y el que lee `scripts/package.mjs` para nombrar los paquetes (`dist/immich-tv-1.2.2.wgt` y `dist/immich-tv-1.2.2-signed.wgt`). Está repetido en otros ficheros, que conviene mantener sincronizados al subir de versión:
 
 | Fichero | Valor | Para qué |
 | --- | --- | --- |
-| `config.xml` | `version="1.2.1"` | **Oficial**: manifiesto y nombre del `.wgt` |
-| `package.json` | `"version": "1.2.1"` | `npm run check` comprueba que coincida con `config.xml` |
-| `js/config.js` | `TV.APP_VERSION = '1.2.1'` | Constante interna de la app |
-| `index.html` | `<span class="nav-version">v1.2.1</span>` | Etiqueta corta visible en el menú lateral |
+| `config.xml` | `version="1.2.2"` | **Oficial**: manifiesto y nombre del `.wgt` |
+| `package.json` | `"version": "1.2.2"` | `npm run check` comprueba que coincida con `config.xml` |
+| `js/config.js` | `TV.APP_VERSION = '1.2.2'` | Constante interna de la app |
+| `index.html` | `<span class="nav-version">v1.2.2</span>` | Etiqueta corta visible en el menú lateral |
 | `README.md`, `docs/TIZEN.md` | nombres de `.wgt` en los ejemplos | Documentación |
 
 `required_version="3.0"` de `config.xml` **no** es la versión de la app, sino la versión mínima de Tizen declarada en el manifiesto.
@@ -111,14 +117,14 @@ Genera un `.wgt` sin firmar (es un ZIP estándar):
 
 ```sh
 npm run package
-# dist/immich-tv-1.2.1.wgt
+# dist/immich-tv-1.2.2.wgt
 ```
 
 Para instalarlo en un televisor hay que firmarlo con un certificado que incluya el DUID de ese televisor. Con un perfil ya creado en Tizen Studio:
 
 ```sh
 npm run package -- --sign --profile NOMBRE_DEL_PERFIL
-# dist/immich-tv-1.2.1-signed.wgt
+# dist/immich-tv-1.2.2-signed.wgt
 ```
 
 El script busca Tizen CLI en `~/tizen-studio/tools/ide/bin/tizen`; puedes indicar otra ruta con `TIZEN_CLI` y el perfil con `TIZEN_CERT_PROFILE`. El proceso completo (modo desarrollador, SDB, certificados y `tizen install`) está en [docs/TIZEN.md](docs/TIZEN.md).

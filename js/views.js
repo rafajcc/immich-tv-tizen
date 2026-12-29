@@ -371,6 +371,250 @@
     return { items: items, columns: columns };
   }
 
+  /** Square/round card used by Explore sections and album search results. */
+  function createExploreCard(app, entry, index, onOpen, variant) {
+    var tile = element('button', 'album-tile' + (variant ? ' ' + variant : ''));
+    tile.type = 'button';
+    tile.tabIndex = -1;
+
+    var cover = element('span', 'album-cover');
+    var initial = (entry.title || '?').replace(/^\s+/, '').charAt(0).toUpperCase() || '?';
+    function fallbackCover() {
+      if (cover.classList.contains('empty')) return;
+      cover.classList.add('empty');
+      cover.appendChild(element('span', 'album-placeholder', initial));
+    }
+    if (entry.coverUrl) {
+      var direct = element('img');
+      direct.alt = '';
+      direct.setAttribute('src', entry.coverUrl);
+      direct.draggable = false;
+      direct.addEventListener('error', fallbackCover);
+      cover.appendChild(direct);
+      wireImage(direct, cover, '');
+    } else if (entry.coverAssetId) {
+      var img = element('img');
+      img.alt = '';
+      img.setAttribute('src', app.api().thumbnailUrl(entry.coverAssetId, 'thumbnail'));
+      img.draggable = false;
+      img.addEventListener('error', fallbackCover);
+      cover.appendChild(img);
+      wireImage(img, cover, app.api().thumbnailUrl(entry.coverAssetId, 'preview'));
+    } else {
+      fallbackCover();
+    }
+
+    var caption = element('span', 'album-caption');
+    caption.appendChild(element('span', 'album-name', entry.title || 'Sin nombre'));
+    caption.appendChild(element('span', 'album-count', entry.subtitle || ''));
+    tile.appendChild(cover);
+    tile.appendChild(caption);
+
+    activateOnClick(tile, function () {
+      onOpen(index);
+    });
+    return tile;
+  }
+
+  function renderSearchBar(container, options) {
+    var bar = element('button', 'search-bar');
+    bar.type = 'button';
+    bar.tabIndex = -1;
+    bar.appendChild(element('span', 'search-bar-label', 'Buscar'));
+    bar.appendChild(
+      element(
+        'span',
+        'search-bar-value' + (options.query ? '' : ' placeholder'),
+        options.query || 'Fotos, vídeos, álbumes… (pulsa OK)'
+      )
+    );
+    activateOnClick(bar, function () {
+      if (typeof options.onEditQuery === 'function') options.onEditQuery();
+    });
+    container.appendChild(bar);
+    return bar;
+  }
+
+  function renderCardSection(app, container, section, options, state) {
+    var heading = element('div', 'section-heading');
+    heading.appendChild(document.createTextNode(section.title));
+    if (section.subtitle) {
+      heading.appendChild(element('span', 'section-heading-meta', ' · ' + section.subtitle));
+    }
+    container.appendChild(heading);
+
+    if (section.note) {
+      container.appendChild(element('p', 'section-note', section.note));
+      return;
+    }
+
+    var cards = section.cards || [];
+    if (!cards.length) {
+      container.appendChild(element('p', 'section-note', section.emptyText || 'Sin elementos.'));
+      return;
+    }
+
+    var grid = element('div', 'album-grid');
+    var columns = columnsFor('albums');
+    var offset = state.items.length;
+    var i;
+    for (i = 0; i < cards.length; i++) {
+      (function (cardIndex) {
+        var tile = createExploreCard(
+          app,
+          cards[cardIndex],
+          cardIndex,
+          function (index) {
+            if (typeof options.onOpen === 'function') options.onOpen(section.id, index);
+          },
+          section.variant
+        );
+        grid.appendChild(tile);
+        state.items.push(tile);
+      })(i);
+    }
+    applyColumns(grid, columns, 8);
+    container.appendChild(grid);
+
+    var r;
+    for (r = 0; r < cards.length; r += columns) {
+      var row = [];
+      var c;
+      for (c = r; c < Math.min(r + columns, cards.length); c++) {
+        row.push(offset + (c - r));
+      }
+      state.rows.push(row);
+      if (row.length > state.columns) state.columns = row.length;
+    }
+  }
+
+  /**
+   * Explore hub: a search field plus stacked sections (Personas, Lugares,
+   * Recuerdos, Añadidas recientemente), rendered as focusable card rows.
+   */
+  function renderExplore(app, container, sections, options) {
+    options = options || {};
+    container.innerHTML = '';
+    var state = { items: [], rows: [], columns: 1 };
+    var bar = renderSearchBar(container, options);
+    state.items.push(bar);
+    state.rows.push([0]);
+
+    var i;
+    for (i = 0; i < sections.length; i++) {
+      renderCardSection(app, container, sections[i], options, state);
+    }
+
+    return {
+      items: state.items,
+      rows: state.rows,
+      columns: state.columns
+    };
+  }
+
+  /**
+   * Search screen: a focusable native-keyboard field, matching album cards and
+   * the same justified timeline used by the rest of the app.
+   */
+  function renderSearch(app, container, options) {
+    options = options || {};
+    container.innerHTML = '';
+    var items = [];
+    var rows = [];
+    var maxColumns = 1;
+
+    var bar = renderSearchBar(container, options);
+    items.push(bar);
+    rows.push([0]);
+
+    if (!options.query) {
+      var hintHost = element('div');
+      container.appendChild(hintHost);
+      renderMessage(hintHost, {
+        title: 'Busca en tu biblioteca',
+        text: 'Escribe un nombre, una ciudad, una fecha o cualquier palabra para encontrar fotos, vídeos y álbumes.',
+        icon: ''
+      });
+      return { items: items, rows: rows, columns: 1, rail: null, jumpYears: [], timelineStart: 0 };
+    }
+
+    var albums = options.albums || [];
+    if (albums.length) {
+      var albumHeading = element('div', 'section-heading', 'Álbumes');
+      container.appendChild(albumHeading);
+      var albumGrid = element('div', 'album-grid');
+      var albumCols = columnsFor('albums');
+      var albumTiles = [];
+      var a;
+      for (a = 0; a < albums.length; a++) {
+        var album = albums[a];
+        var card = createExploreCard(
+          app,
+          {
+            title: album.albumName || 'Álbum sin nombre',
+            subtitle: albumMetaText(album),
+            coverAssetId: album.albumThumbnailAssetId
+          },
+          a,
+          function (index) {
+            if (typeof options.onOpenAlbum === 'function') options.onOpenAlbum(index);
+          }
+        );
+        albumGrid.appendChild(card);
+        albumTiles.push(card);
+      }
+      applyColumns(albumGrid, albumCols, 8);
+      container.appendChild(albumGrid);
+      var offset = items.length;
+      var r;
+      for (r = 0; r < albumTiles.length; r += albumCols) {
+        var row = [];
+        var c;
+        for (c = r; c < Math.min(r + albumCols, albumTiles.length); c++) {
+          items.push(albumTiles[c]);
+          row.push(offset + (c - r));
+        }
+        rows.push(row);
+        if (row.length > maxColumns) maxColumns = row.length;
+      }
+    }
+
+    var mediaHeading = element(
+      'div',
+      'section-heading',
+      'Fotos y vídeos' + (options.assetCount ? ' · ' + TV.formatNumber(options.assetCount) : '')
+    );
+    container.appendChild(mediaHeading);
+    var mediaHost = element('div', 'search-media');
+    container.appendChild(mediaHost);
+    var gridResult = renderGrid(app, mediaHost, options.assets || [], {
+      cacheKey: 'search-' + options.query,
+      onOpen: options.onOpen,
+      onYearJump: options.onYearJump
+    });
+    var shift = items.length;
+    var k;
+    for (k = 0; k < gridResult.items.length; k++) items.push(gridResult.items[k]);
+    for (k = 0; k < gridResult.rows.length; k++) {
+      var shifted = [];
+      var p;
+      for (p = 0; p < gridResult.rows[k].length; p++) {
+        shifted.push(gridResult.rows[k][p] + shift);
+      }
+      rows.push(shifted);
+      if (shifted.length > maxColumns) maxColumns = shifted.length;
+    }
+
+    return {
+      items: items,
+      rows: rows,
+      columns: maxColumns,
+      rail: gridResult.rail,
+      jumpYears: gridResult.jumpYears,
+      timelineStart: shift
+    };
+  }
+
   function renderSkeleton(container, count, kind) {
     container.innerHTML = '';
     var grid = element('div', kind === 'albums' ? 'album-grid' : 'tile-grid');
@@ -874,6 +1118,8 @@
     renderSetup: renderSetup,
     renderGrid: renderGrid,
     renderAlbums: renderAlbums,
+    renderExplore: renderExplore,
+    renderSearch: renderSearch,
     renderSkeleton: renderSkeleton,
     renderMessage: renderMessage,
     renderSettings: renderSettings,

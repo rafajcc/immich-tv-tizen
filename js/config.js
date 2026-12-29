@@ -10,7 +10,7 @@
   TV.CONNECTION_KEY = 'immichtv.connection.v1';
   TV.PREFS_KEY = 'immichtv.preferences.v1';
   TV.APP_NAME = 'Immich TV';
-  TV.APP_VERSION = '1.2.1';
+  TV.APP_VERSION = '1.2.2';
 
   TV.defaultConnection = function () {
     return {

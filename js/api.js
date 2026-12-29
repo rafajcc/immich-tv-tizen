@@ -257,6 +257,88 @@
     );
   };
 
+  ImmichApi.prototype.people = function () {
+    var self = this;
+    return this.get('/api/people', { timeout: 30000 })
+      .catch(function (error) {
+        if (error && (error.status === 404 || error.status === 400)) {
+          return self.get('/api/person', { timeout: 30000 });
+        }
+        throw error;
+      })
+      .then(function (result) {
+        var list = Array.isArray(result)
+          ? result
+          : (result && (result.people || result.items)) || [];
+        return Array.isArray(list) ? list : [];
+      });
+  };
+
+  ImmichApi.prototype.personAssetsPage = function (personId, page, size) {
+    var self = this;
+    return this.search(
+      { page: page, size: size, order: 'desc', personIds: [personId] },
+      { timeout: 30000 }
+    ).catch(function (error) {
+      if (error && (error.status === 400 || error.status === 422)) {
+        return self.search(
+          { page: page, size: size, order: 'desc', personId: personId },
+          { timeout: 30000 }
+        );
+      }
+      throw error;
+    });
+  };
+
+  /** Map markers, grouped by city/country to build the "Lugares" section. */
+  ImmichApi.prototype.mapAssets = function () {
+    var self = this;
+    return this.get('/api/map/assets?bbox=-90,-180,90,180', { timeout: 30000 })
+      .catch(function (error) {
+        if (error && (error.status === 400 || error.status === 404)) {
+          return self.get('/api/map/assets', { timeout: 30000 });
+        }
+        throw error;
+      })
+      .then(function (result) {
+        var list = Array.isArray(result)
+          ? result
+          : result && result.type === 'FeatureCollection' && Array.isArray(result.features)
+          ? result.features.map(function (feature) {
+              return feature.properties || {};
+            })
+          : (result && (result.assets || result.items)) || [];
+        return Array.isArray(list) ? list : [];
+      });
+  };
+
+  ImmichApi.prototype.memories = function () {
+    return this.get('/api/memories', { timeout: 30000 }).then(function (result) {
+      var list = Array.isArray(result)
+        ? result
+        : (result && (result.items || result.memories)) || [];
+      return Array.isArray(list) ? list : [];
+    });
+  };
+
+  ImmichApi.prototype.memory = function (id) {
+    return this.get('/api/memories/' + encodeURIComponent(id), { timeout: 30000 });
+  };
+
+  ImmichApi.prototype.queryAssetsPage = function (query, page, size) {
+    return this.search(
+      { page: page, size: size, order: 'desc', query: query },
+      { timeout: 30000 }
+    );
+  };
+
+  ImmichApi.prototype.placeAssetsPage = function (place, page, size) {
+    var body = { page: page, size: size, order: 'desc' };
+    if (place.city) body.city = place.city;
+    if (place.country) body.country = place.country;
+    return this.search(body, { timeout: 30000 });
+  };
+
   ImmichApi.prototype.albumSearchPage = function (albumId, page, size, usePlural) {
     var body = { page: page, size: size, order: 'desc' };
     if (usePlural) {
@@ -288,6 +370,12 @@
   ImmichApi.prototype.videoUrl = function (assetId) {
     return this.withMediaAuth(
       this.baseUrl + '/api/assets/' + encodeURIComponent(assetId) + '/video/playback'
+    );
+  };
+
+  ImmichApi.prototype.personThumbnailUrl = function (personId) {
+    return this.withMediaAuth(
+      this.baseUrl + '/api/people/' + encodeURIComponent(personId) + '/thumbnail?size=thumbnail'
     );
   };
 

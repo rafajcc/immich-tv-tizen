@@ -11,7 +11,7 @@ La app es una Tizen Web Application estática: no hay bundler, framework ni mód
 | `js/focus.js` | Sistema de foco para el mando: barra de navegación, rejilla regular, filas justificadas de altura variable, lista y desplazamiento |
 | `js/native-input.js` | Entrada nativa de Samsung (`<input>` enfocado) para usar el IME del televisor |
 | `js/keyboard.js` | Teclado integrado de respaldo para introducir texto con el mando |
-| `js/views.js` | Render de la pantalla de conexión, cronología justificada, álbumes, ajustes y estados vacíos/error |
+| `js/views.js` | Render de la pantalla de conexión, cronología justificada, álbumes, Explorar, Buscar, ajustes y estados vacíos/error |
 | `js/viewer.js` | Visor a pantalla completa, presentación y controles de vídeo |
 | `js/app.js` | Arranque, restauración de sesión, navegación, paginación, diálogos y enrutado de teclas |
 
@@ -47,13 +47,18 @@ Immich acepta ambos parámetros en su guardia de autenticación. Es una concesi�
 | Versión | `GET /api/server/version` |
 | Álbumes | `GET /api/albums` |
 | Detalle de álbum | `GET /api/albums/:id` |
-| Cronología / favoritos / vídeos / álbumes | `POST /api/search/metadata` (con `isFavorite: true`, `type: 'VIDEO'` o `albumIds`) |
+| Cronología / favoritos / vídeos / álbumes / búsqueda | `POST /api/search/metadata` (con `isFavorite: true`, `type: 'VIDEO'`, `albumIds`, `personIds`, `city`/`country` o `query`) |
+| Personas | `GET /api/people` (o `/api/person` en versiones antiguas) y `GET /api/people/:id/thumbnail` |
+| Lugares | `GET /api/map/assets?bbox=-90,-180,90,180` (agrupado por ciudad y país) |
+| Recuerdos | `GET /api/memories` y `GET /api/memories/:id` |
 | Miniatura (carga rápida) | `GET /api/assets/:id/thumbnail?size=thumbnail` |
 | Vista previa (rejilla y visor) | `GET /api/assets/:id/thumbnail?size=preview` |
 | Imagen a tamaño original | `GET /api/assets/:id/thumbnail?size=fullsize` |
 | Vídeo | `GET /api/assets/:id/video/playback` |
 
-La búsqueda usa los campos planos `page`, `size` y `order`, además de `isFavorite` y `type` para las secciones Favoritos y Vídeos. Son los más estables entre versiones: siguen presentes en servidores actuales aunque estén marcados como obsoletos. La respuesta se normaliza desde `{ assets: { items, count, nextPage, nextCursor } }`. Si un servidor antiguo ignora los filtros, `filterAssetPage` aplica `isFavorite`/`type` en el cliente y la paginación continúa hasta agotar la biblioteca.
+La búsqueda usa los campos planos `page`, `size` y `order`, además de `isFavorite`, `type`, `query`, `personIds` y `city`/`country` para Favoritos, Vídeos, Buscar y las colecciones de Explorar. Son los más estables entre versiones: siguen presentes en servidores actuales aunque estén marcados como obsoletos. La respuesta se normaliza desde `{ assets: { items, count, nextPage, nextCursor } }`. Si un servidor antiguo ignora los filtros, `filterAssetPage` aplica `isFavorite`/`type` en el cliente y la paginación continúa hasta agotar la biblioteca; si rechaza `query`, `fetchSearchPage` cae a un filtrado local sobre la cronología cargada.
+
+Las secciones de Explorar cargan en paralelo y de forma independiente: si un endpoint no existe en la versión del servidor (`400`/`404`), solo esa sección muestra una nota y las demás siguen funcionando. `filterPlaceAssets` comprueba `exifInfo.city`/`country` cuando la respuesta no viene filtrada por el servidor.
 
 Para los álbumes se intenta primero `albumIds: [id]` y, si el servidor responde `400`/`422`, se reintenta con `albumId: id`. En versiones antiguas, el detalle del álbum ya incluye `assets`, y se usa directamente sin paginar.
 
@@ -123,8 +128,8 @@ No se guarda la contraseña. «Cerrar sesión» borra la conexión y vuelve a la
 
 ## Ideas para ampliar
 
-- Búsqueda por texto, personas o lugares.
-- Recuerdos y mapas.
+- Búsqueda avanzada con filtros por tipo, fecha o persona.
+- Mapa interactivo de lugares.
 - Precarga de vídeos y selección de calidad.
 - Caché de miniaturas en IndexedDB.
 - Modo ambiental con reloj y fotos.
