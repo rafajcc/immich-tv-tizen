@@ -620,6 +620,9 @@
       ? Array.prototype.slice.call(result.rail.querySelectorAll('.year-button'))
       : [];
     state.yearJumps = result.jumpYears || [];
+    /* Restore the previous scroll before setContent(), so ensureContentVisible()
+     * can adjust it to keep the focused item on screen instead of being undone. */
+    body().scrollTop = keepScroll;
     TV.Focus.setContent({
       items: result.items,
       columns: result.columns,
@@ -629,7 +632,6 @@
       onEnter: activateElement,
       onFocus: onGridFocus
     });
-    body().scrollTop = keepScroll;
     state.contentFocusIndex = TV.Focus.currentIndex();
     if (typeof onEmpty === 'function' && !result.items.length) onEmpty();
     return result;
@@ -731,6 +733,7 @@
     });
     TV.Focus.setContent({
       items: result.items,
+      rows: result.rows,
       columns: result.columns,
       onEnter: activateElement
     });
@@ -1118,6 +1121,7 @@
     });
     state.yearButtons = [];
     state.yearJumps = [];
+    body().scrollTop = keepScroll;
     TV.Focus.setContent({
       items: result.items,
       rows: result.rows,
@@ -1126,7 +1130,6 @@
       resetScroll: false,
       onEnter: activateElement
     });
-    body().scrollTop = keepScroll;
     setHeader('Explorar', 'Personas, lugares, recuerdos y añadidas recientemente');
     setFooter('OK abrir · OK en la barra para buscar · ← menú · Atrás salir');
     state.currentAssets = null;
@@ -1262,6 +1265,19 @@
       });
   }
 
+  function collectSearchText(value) {
+    if (!value) return '';
+    if (Array.isArray(value)) {
+      var parts = [];
+      for (var i = 0; i < value.length; i++) parts.push(collectSearchText(value[i]));
+      return parts.join(' ');
+    }
+    if (typeof value === 'object') {
+      return collectSearchText(value.name || value.tagName || value.value || '');
+    }
+    return String(value);
+  }
+
   function filterAssetsByQuery(assets, query) {
     var needle = normalizeText(query);
     var out = [];
@@ -1270,7 +1286,22 @@
       var a = assets[i];
       var exif = a.exifInfo || {};
       var haystack = normalizeText(
-        [a.originalFileName, a.filename, exif.city, exif.country, exif.description, exif.model, TV.assetDate(a)].join(' ')
+        [
+          a.originalFileName,
+          a.filename,
+          a.description,
+          exif.city,
+          exif.state,
+          exif.country,
+          exif.description,
+          exif.model,
+          exif.make,
+          exif.lensModel,
+          collectSearchText(exif.tags),
+          collectSearchText(a.people),
+          collectSearchText(a.tags),
+          TV.assetDate(a)
+        ].join(' ')
       );
       if (haystack.indexOf(needle) !== -1) out.push(a);
     }
@@ -1358,9 +1389,14 @@
           return 0;
         }
         s.albums = matchingAlbums(s.query);
-        var added = addUnique(s.assets, results[1].items || []);
+        /* Some Immich versions ignore "query" when paging, returning the
+         * whole library on later pages. Only keep assets that really match
+         * the query and stop as soon as a page brings no matches. */
+        var incoming = results[1].items || [];
+        if (!s.fallback) incoming = filterAssetsByQuery(incoming, s.query);
+        var added = addUnique(s.assets, incoming);
         s.page += 1;
-        s.done = results[1].done === true || (results[1].items || []).length < PAGE_SIZE;
+        s.done = results[1].done === true || incoming.length < PAGE_SIZE;
         s.loading = false;
         s.promise = null;
         renderSearchView();
@@ -1432,6 +1468,7 @@
       }
       if (idx !== -1) startIndex = idx;
     }
+    body().scrollTop = keepScroll;
     TV.Focus.setContent({
       items: result.items,
       rows: result.rows,
@@ -1441,7 +1478,6 @@
       onEnter: activateElement,
       onFocus: onSearchFocus
     });
-    body().scrollTop = keepScroll;
     state.currentAssets = s.assets;
     setHeader('Buscar', s.query ? 'Resultados para «' + s.query + '»' : 'Fotos, vídeos y álbumes');
     setFooter('OK abrir · OK en la barra para buscar · Info años · ← menú · Atrás salir');
@@ -1564,7 +1600,7 @@
   function renderAboutView() {
     var result = TV.views.renderAbout(app);
     setHeader('Acerca de', 'Créditos y versión de la aplicación');
-    setFooter('OK volver a Fotos · ← menú · Atrás salir');
+    setFooter('OK abrir sección · ← menú · Atrás volver a Fotos');
     TV.Focus.setContent({
       items: result.items,
       columns: 1,

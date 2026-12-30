@@ -360,6 +360,7 @@
     var grid = element('div', 'album-grid');
     var columns = columnsFor('albums');
     var items = [];
+    var rows = [];
     var i;
     for (i = 0; i < albums.length; i++) {
       var tile = createAlbumTile(app, albums[i], i, options.onOpen);
@@ -368,7 +369,13 @@
     }
     applyColumns(grid, columns, 8);
     container.appendChild(grid);
-    return { items: items, columns: columns };
+    for (i = 0; i < items.length; i += columns) {
+      var row = [];
+      var c;
+      for (c = i; c < Math.min(i + columns, items.length); c++) row.push(c);
+      rows.push(row);
+    }
+    return { items: items, rows: rows, columns: columns };
   }
 
   /** Square/round card used by Explore sections and album search results. */
@@ -1114,24 +1121,32 @@
     return { items: items, columns: 1, mode: 'list' };
   }
 
+  function aboutBrand(src, alt, className, name) {
+    var brand = element('div', 'about-brand');
+    var logo = document.createElement('img');
+    logo.className = 'about-brand-logo' + (className ? ' ' + className : '');
+    logo.src = src;
+    logo.alt = alt;
+    brand.appendChild(logo);
+    brand.appendChild(element('span', 'about-brand-name', name));
+    return brand;
+  }
+
   function renderAbout(app) {
     var container = document.getElementById('view-body');
     container.innerHTML = '';
     var panel = element('div', 'about-panel');
 
-    var logoWrap = element('div', 'about-logo');
-    var logo = document.createElement('img');
-    logo.src = 'assets/vera-technology.png';
-    logo.alt = 'Vera Technology';
-    logoWrap.appendChild(logo);
-    panel.appendChild(logoWrap);
+    var brands = element('div', 'about-brands');
+    brands.appendChild(aboutBrand('icon.png', 'Immich', 'immich', 'Immich TV'));
+    brands.appendChild(aboutBrand('assets/vera-technology.png', 'Vera Technology', '', 'Vera Technology'));
+    panel.appendChild(brands);
 
-    panel.appendChild(element('h2', 'about-title', 'Immich TV'));
     panel.appendChild(
       element('p', 'about-lead', 'Cliente no oficial de Immich para televisores Samsung Tizen.')
     );
     panel.appendChild(
-      element('p', 'about-credit', 'Creado por Rafael Culebras & Vera Technology en 2026.')
+      element('p', 'about-credit', '© 2026 Rafael Culebras & Vera Technology')
     );
 
     var meta = element('div', 'about-meta');
@@ -1144,7 +1159,7 @@
       element(
         'p',
         'about-note',
-        'Esta aplicación no está afiliada ni respaldada por Immich, FUTO ni Samsung. No sube, edita ni borra fotos ni vídeos de tu servidor.'
+        'Immich forma parte de FUTO. Esta aplicación no está afiliada ni respaldada por Immich, FUTO ni Samsung. No sube, edita ni borra fotos ni vídeos de tu servidor.'
       )
     );
 
@@ -1157,7 +1172,9 @@
     panel.appendChild(backButton);
     container.appendChild(panel);
 
-    return { items: [backButton], columns: 1, mode: 'list' };
+    /* No focusable elements here: keep the remote focus on the side menu so
+     * the button is not permanently highlighted on arrival. */
+    return { items: [], columns: 1, mode: 'list' };
   }
 
   TV.views = {

@@ -92,20 +92,20 @@ Al editar la dirección del servidor, el correo, la contraseña o la clave API s
 
 ## Versión y actualizaciones
 
-La versión actual es **1.2.3** y su fuente de verdad es `config.xml`:
+La versión actual es **1.2.4** y su fuente de verdad es `config.xml`:
 
 ```xml
-<widget ... version="1.2.3" ...>
+<widget ... version="1.2.4" ...>
 ```
 
-Es el valor que ve Tizen y el que lee `scripts/package.mjs` para nombrar los paquetes (`dist/immich-tv-1.2.3.wgt` y `dist/immich-tv-1.2.3-signed.wgt`). Está repetido en otros ficheros, que conviene mantener sincronizados al subir de versión:
+Es el valor que ve Tizen y el que lee `scripts/package.mjs` para nombrar los paquetes (`dist/immich-tv-1.2.4.wgt` y `dist/immich-tv-1.2.4-signed.wgt`). Está repetido en otros ficheros, que conviene mantener sincronizados al subir de versión:
 
 | Fichero | Valor | Para qué |
 | --- | --- | --- |
-| `config.xml` | `version="1.2.3"` | **Oficial**: manifiesto y nombre del `.wgt` |
-| `package.json` | `"version": "1.2.3"` | `npm run check` comprueba que coincida con `config.xml` |
-| `js/config.js` | `TV.APP_VERSION = '1.2.3'` | Constante interna de la app |
-| `index.html` | `<span class="nav-version">v1.2.3</span>` | Etiqueta corta visible en el menú lateral |
+| `config.xml` | `version="1.2.4"` | **Oficial**: manifiesto y nombre del `.wgt` |
+| `package.json` | `"version": "1.2.4"` | `npm run check` comprueba que coincida con `config.xml` |
+| `js/config.js` | `TV.APP_VERSION = '1.2.4'` | Constante interna de la app |
+| `index.html` | `<span class="nav-version">v1.2.4</span>` | Etiqueta corta visible en el menú lateral |
 | `README.md`, `docs/TIZEN.md` | nombres de `.wgt` en los ejemplos | Documentación |
 
 `required_version="3.0"` de `config.xml` **no** es la versión de la app, sino la versión mínima de Tizen declarada en el manifiesto.
@@ -118,14 +118,14 @@ Genera un `.wgt` sin firmar (es un ZIP estándar):
 
 ```sh
 npm run package
-# dist/immich-tv-1.2.3.wgt
+# dist/immich-tv-1.2.4.wgt
 ```
 
 Para instalarlo en un televisor hay que firmarlo con un certificado que incluya el DUID de ese televisor. Con un perfil ya creado en Tizen Studio:
 
 ```sh
 npm run package -- --sign --profile NOMBRE_DEL_PERFIL
-# dist/immich-tv-1.2.3-signed.wgt
+# dist/immich-tv-1.2.4-signed.wgt
 ```
 
 El script busca Tizen CLI en `~/tizen-studio/tools/ide/bin/tizen`; puedes indicar otra ruta con `TIZEN_CLI` y el perfil con `TIZEN_CERT_PROFILE`. El proceso completo (modo desarrollador, SDB, certificados y `tizen install`) está en [docs/TIZEN.md](docs/TIZEN.md).
@@ -189,4 +189,4 @@ El código es JavaScript clásico (sin módulos ES) y se carga con etiquetas `<s
 
 MIT. Consulta [LICENSE](LICENSE).
 
-Immich es un proyecto independiente de FUTO; este cliente solo consume su API pública.
+Immich forma parte de FUTO desde 2024 (FUTO es una organización que financia y desarrolla software libre para devolver el control de la tecnología a sus usuarios); este cliente solo consume su API pública y no está afiliado a Immich, FUTO ni Samsung.

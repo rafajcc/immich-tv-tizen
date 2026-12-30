@@ -427,7 +427,6 @@ img {
   font-size: 21px;
   font-weight: 600;
   text-align: left;
-  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .nav-item svg {
@@ -442,8 +441,10 @@ img {
   box-shadow: inset 5px 0 0 var(--accent);
 }
 
+/* No transitions: on Tizen 3.0 an intermediate frame could show white text
+ * over a nearly white background while the blue highlight fades in. */
 .nav-item.focused {
-  background: var(--accent);
+  background: var(--accent-strong);
   border-color: var(--text);
   color: #ffffff;
   font-weight: 700;
@@ -862,9 +863,19 @@ img {
 }
 
 .album-tile.focused {
-  outline: 5px solid var(--focus);
-  outline-offset: -5px;
+  outline: 6px solid var(--focus);
+  outline-offset: -6px;
   box-shadow: 0 0 0 3px var(--text), 0 10px 28px rgba(15, 23, 42, 0.3);
+}
+
+.album-tile.focused .album-caption {
+  background: #fff3c4;
+  box-shadow: inset 0 4px 0 var(--focus);
+}
+
+.album-tile.focused .album-name,
+.album-tile.focused .album-count {
+  color: var(--text);
 }
 
 .album-tile.skeleton {
@@ -964,6 +975,11 @@ img {
   left: 50%;
   transform: translate(-50%, -50%);
   font-size: 96px;
+}
+
+.person-tile.focused .album-cover {
+  border: 4px solid var(--focus);
+  box-shadow: 0 0 0 4px var(--text);
 }
 
 .search-media {
@@ -1100,30 +1116,40 @@ img {
   box-shadow: var(--shadow);
 }
 
-.about-logo {
+.about-brands {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 30px;
+}
+
+.about-brand {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 240px;
-  height: 216px;
-  margin-bottom: 28px;
+  margin: 0 22px 18px 0;
+  padding: 16px 26px 16px 18px;
   border: 2px solid var(--border-soft);
-  border-radius: 14px;
-  background: #ffffff;
+  border-radius: 16px;
+  background: var(--panel-2);
 }
 
-.about-logo img {
+.about-brand-logo {
   display: block;
-  max-width: 210px;
-  max-height: 190px;
+  width: 84px;
+  height: 84px;
+  margin-right: 20px;
   object-fit: contain;
+  flex: none;
 }
 
-.about-title {
-  margin: 0 0 10px;
-  font-size: 42px;
+.about-brand-logo.immich {
+  border-radius: 20px;
+}
+
+.about-brand-name {
+  font-size: 34px;
   font-weight: 800;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
 }
 
 .about-lead {

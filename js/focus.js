@@ -195,10 +195,17 @@
       if (info.pos > 0) next = list[info.pos - 1];
       else return enterNavFromContent();
     } else if (dx === 1) {
-      if (info.pos < list.length - 1) next = list[info.pos + 1];
-      else {
-        notifyFocus();
-        return true;
+      if (info.pos < list.length - 1) {
+        next = list[info.pos + 1];
+      } else {
+        /* Continue scanning on the next row instead of feeling stuck at the
+         * end of a short row (e.g. 4 people or 4 albums). */
+        var nextRow = rows[info.row + 1];
+        if (nextRow && nextRow.length) next = nextRow[0];
+        else {
+          notifyFocus();
+          return true;
+        }
       }
     } else if (dy !== 0) {
       var target = rows[info.row + dy];
@@ -209,20 +216,27 @@
       var curEl = items[index];
       var curRect = curEl && curEl.getBoundingClientRect ? curEl.getBoundingClientRect() : null;
       var curCenter = curRect && curRect.width ? curRect.left + curRect.width / 2 : 0;
-      var best = target[0];
-      var bestDistance = Infinity;
-      var i;
-      for (i = 0; i < target.length; i++) {
-        var el = items[target[i]];
-        var rect = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-        var center =
-          rect && rect.width
-            ? rect.left + rect.width / 2
-            : (i / Math.max(1, target.length - 1)) * (global.innerWidth || 1920);
-        var distance = Math.abs(center - curCenter);
-        if (distance < bestDistance) {
-          bestDistance = distance;
-          best = target[i];
+      var best;
+      if (list.length === 1 && curRect && curRect.width > 500) {
+        /* Full-width rows (the search bar) lead to the first item below,
+         * not to whichever card happens to sit at the horizontal midpoint. */
+        best = target[0];
+      } else {
+        best = target[0];
+        var bestDistance = Infinity;
+        var i;
+        for (i = 0; i < target.length; i++) {
+          var el = items[target[i]];
+          var rect = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+          var center =
+            rect && rect.width
+              ? rect.left + rect.width / 2
+              : (i / Math.max(1, target.length - 1)) * (global.innerWidth || 1920);
+          var distance = Math.abs(center - curCenter);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            best = target[i];
+          }
         }
       }
       next = best;
